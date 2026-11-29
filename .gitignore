@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Jupyter / Colab
+.ipynb_checkpoints/
+
+# Files generated when running the notebook
+*.yuv
+juren*.jpg
+juren*.png
+juren*.jp2
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Virtual environments
+.venv/
+venv/
