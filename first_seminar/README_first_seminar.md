@@ -1,7 +1,5 @@
 # First seminar: from RGB to JPEG
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/aitanasegura01-creator/Video_SCAV/blob/main/first_seminar/first_seminar.ipynb)
-
 In this seminar we implement the main steps of JPEG compression in Python (color conversion, zigzag, DCT, quantization and RLE), compare our mini-JPEG with FFmpeg, and compare JPEG (DCT) with JPEG2000 (DWT).
 
 ## Files
