@@ -41,9 +41,3 @@ With the development dependencies installed, run from this directory:
 ```bash
 python -m pytest -q
 ```
-
-## Required screenshot
-
-Here is the interactive API documentation (`/docs`) served from the Docker container:
-
-![Swagger UI served by the container](screenshots/docs.png)
