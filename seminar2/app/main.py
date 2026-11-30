@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from services.ffmpeg import FFmpegError
-from services.resolution import change_resolution
+from services.resolution import change_resolution, get_resolution
 
 app = FastAPI(
     title="Seminar 2 API",
@@ -43,20 +43,31 @@ def _save_upload(upload: UploadFile, workdir: str) -> str:
 @app.post("/resolution", response_class=FileResponse)
 def resize_video(
     video: UploadFile = File(..., description="Video to rescale"),
-    width: int = Form(..., gt=0, le=MAX_DIMENSION, description="Output width (even)"),
-    height: int = Form(..., gt=0, le=MAX_DIMENSION, description="Output height (even)"),
+    width: int | None = Form(
+        None, gt=0, le=MAX_DIMENSION, description="Output width (even). Optional."
+    ),
+    height: int | None = Form(
+        None, gt=0, le=MAX_DIMENSION, description="Output height (even). Optional."
+    ),
 ) -> FileResponse:
-    """Return the uploaded video rescaled to ``width`` x ``height`` (MP4, H.264)."""
+    """Return the uploaded video rescaled (MP4, H.264, all audio tracks kept).
+
+    Give ``width``, ``height`` or both. If only one is given, the other is
+    computed keeping the aspect ratio (rounded to an even number).
+    """
+    if width is None and height is None:
+        raise HTTPException(status_code=422, detail="give at least width or height")
     # H.264 with yuv420p chroma subsampling needs even width and height.
-    if width % 2 or height % 2:
+    if (width is not None and width % 2) or (height is not None and height % 2):
         raise HTTPException(status_code=422, detail="width and height must be even numbers")
 
     workdir = tempfile.mkdtemp(prefix="s2_resolution_")
     cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
     try:
         input_path = _save_upload(video, workdir)
-        output_path = str(Path(workdir) / f"output_{width}x{height}.mp4")
+        output_path = str(Path(workdir) / "output.mp4")
         change_resolution(input_path, output_path, width, height)
+        out_w, out_h = get_resolution(output_path)  # real size (one may be computed)
     except FFmpegError as exc:
         shutil.rmtree(workdir, ignore_errors=True)
         raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
@@ -65,6 +76,6 @@ def resize_video(
     return FileResponse(
         output_path,
         media_type="video/mp4",
-        filename=f"{stem}_{width}x{height}.mp4",
+        filename=f"{stem}_{out_w}x{out_h}.mp4",
         background=cleanup,  # delete the temp folder after sending the file
     )
