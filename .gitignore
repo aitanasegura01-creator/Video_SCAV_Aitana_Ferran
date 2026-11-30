@@ -19,3 +19,16 @@ Thumbs.db
 # Virtual environments
 .venv/
 venv/
+
+# --- Seminar 2: never upload media files ---
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.aac
+*.mp3
+*.ac3
+*.wav
+*.yuv
+.pytest_cache/
+__pycache__/
