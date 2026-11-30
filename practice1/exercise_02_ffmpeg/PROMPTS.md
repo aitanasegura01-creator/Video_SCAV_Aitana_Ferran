@@ -6,4 +6,4 @@
 
 ## Changes made by hand
 
-- No manual code fixes have been made yet. Build and run the image locally to verify it and record the actual output of `docker run --rm practice1-ffmpeg -version`.
+- The Docker image was built and run locally. The `docker run --rm practice1-ffmpeg -version` output reported FFmpeg version 5.1.9; the README records that version. Re-run the command to view the full output on the current system.
