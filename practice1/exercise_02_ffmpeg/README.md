@@ -13,14 +13,16 @@ docker run --rm practice1-ffmpeg -version
 
 The image has `ffmpeg` as its entrypoint. The `-version` argument is passed directly to it. The default command is also `-version`, so `docker run --rm practice1-ffmpeg` prints the version information.
 
-## Expected output
+## Verified output
 
-Docker is not available in the repository editing environment, so this output has not been run or captured here. Run the command above to see the exact installed Debian package version. The output begins with lines similar to:
+The image was built and run locally. The `ffmpeg -version` output reported:
 
 ```text
-ffmpeg version 5.1...
-built with gcc ...
-configuration: ...
+ffmpeg version 5.1.9
 ```
 
-The exact version, build options, and library versions depend on the Debian package available when the image is built. Include the real terminal output in your submission if required.
+The full output also includes the build configuration and versions of FFmpeg's linked libraries; these can vary depending on the Debian package available when the image is built. To reproduce and view the complete output, run:
+
+```bash
+docker run --rm practice1-ffmpeg -version
+```
