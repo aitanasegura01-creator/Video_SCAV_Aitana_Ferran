@@ -1,0 +1,770 @@
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran/seminar2
+
+
+❯ /memory 
+  ⎿  Closed memory
+
+❯ Add an endpoint to the seminar2 API that changes the resolution of a video    
+  using FFmpeg. Add tests for it.                                               
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Now writing the FFmpeg wrapper, the resolution service, the endpoint and
+  tests.
+
+● Write(services/ffmpeg.py)
+  ⎿  Wrote 46 lines to services/ffmpeg.py
+       1 """Single entry point for running FFmpeg and ffprobe.
+       2 
+       3 Every FFmpeg/ffprobe call in Seminar 2 goes through this module,
+          so that
+       4 switching later to the FFmpeg Docker container from Practice 1 o
+         nly means
+       5 changing the two wrappers below.
+       6 """
+       7 
+       8 import json
+     … +38 lines (ctrl+o to expand)
+
+● Write(services/resolution.py)
+  ⎿  Wrote 29 lines to services/resolution.py
+       1 """Exercise: change the resolution of a video with FFmpeg's scal
+         e filter."""
+       2 
+       3 from services.ffmpeg import probe_json, run_ffmpeg
+       4 
+       5 
+       6 def change_resolution(input_path: str, output_path: str, width: 
+         int, height: int) -> None:
+       7     """Rescale the video stream of ``input_path`` to ``width`` x
+          ``height``.
+     … +22 lines (ctrl+o to expand)
+
+● Write(app/main.py)
+  ⎿  Added 56 lines, removed 1 line
+       1  """Seminar 2 API: MPEG-4 lab endpoints (FFmpeg in the backend).
+          """
+       2 
+       3 -from fastapi import FastAPI                                    
+       3 +import shutil                                                  
+       4 +import tempfile                                                
+       5 +from pathlib import Path                                       
+       6 
+       7 +from fastapi import FastAPI, File, Form, HTTPException, UploadF
+         +ile                                                            
+       8 +from fastapi.responses import FileResponse                     
+       9 +from starlette.background import BackgroundTask                
+      10 +                                                               
+      11 +from services.ffmpeg import FFmpegError                        
+      12 +from services.resolution import change_resolution              
+      13 +                                                               
+      14  app = FastAPI(
+      15      title="Seminar 2 API",
+      16      description="MPEG-4 lab: containers, GOP, motion vectors, h
+          istograms...",
+      17      version="1.0.0",
+      18  )
+      19 
+      20 +# Upper bound for the output size (8K) to avoid absurd requests
+         +.                                                              
+      21 +MAX_DIMENSION = 7680                                           
+      22 
+      23 +                                                               
+      24  @app.get("/health")
+      25  def health_check() -> dict[str, str]:
+      26      """Report that the API process is ready to receive requests
+          ."""
+      27      return {"status": "ok"}
+      28 +                                                               
+      29 +                                                               
+      30 +def _save_upload(upload: UploadFile, workdir: str) -> str:     
+      31 +    """Save an uploaded file inside ``workdir`` and return its 
+         +path.                                                          
+      32 +                                                               
+      33 +    The client filename is only used for its extension, so a ma
+         +licious name                                                   
+      34 +    (e.g. ``../../x``) cannot write outside the temp folder.   
+      35 +    """                                                        
+      36 +    suffix = Path(upload.filename or "").suffix or ".mp4"      
+      37 +    input_path = str(Path(workdir) / f"input{suffix}")         
+      38 +    with open(input_path, "wb") as buffer:                     
+      39 +        shutil.copyfileobj(upload.file, buffer)                
+      40 +    return input_path                                          
+      41 +                                                               
+      42 +                                                               
+      43 +@app.post("/resolution", response_class=FileResponse)          
+      44 +def resize_video(                                              
+      45 +    video: UploadFile = File(..., description="Video to rescale
+         +"),                                                            
+      46 +    width: int = Form(..., gt=0, le=MAX_DIMENSION, description=
+         +"Output width (even)"),                                        
+      47 +    height: int = Form(..., gt=0, le=MAX_DIMENSION, description
+         +="Output height (even)"),                                      
+      48 +) -> FileResponse:                                             
+      49 +    """Return the uploaded video rescaled to ``width`` x ``heig
+         +ht`` (MP4, H.264)."""                                          
+      50 +    # H.264 with yuv420p chroma subsampling needs even width an
+         +d height.                                                      
+      51 +    if width % 2 or height % 2:                                
+      52 +        raise HTTPException(status_code=422, detail="width and 
+         +height must be even numbers")                                  
+      53 +                                                               
+      54 +    workdir = tempfile.mkdtemp(prefix="s2_resolution_")        
+      55 +    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_err
+         +ors=True)                                                      
+      56 +    try:                                                       
+      57 +        input_path = _save_upload(video, workdir)              
+      58 +        output_path = str(Path(workdir) / f"output_{width}x{hei
+         +ght}.mp4")                                                     
+      59 +        change_resolution(input_path, output_path, width, heigh
+         +t)                                                             
+      60 +    except FFmpegError as exc:                                 
+      61 +        shutil.rmtree(workdir, ignore_errors=True)             
+      62 +        raise HTTPException(status_code=400, detail=f"FFmpeg er
+         +ror: {exc.stderr}") from exc                                   
+      63 +                                                               
+      64 +    stem = Path(video.filename or "video").stem                
+      65 +    return FileResponse(                                       
+      66 +        output_path,                                           
+      67 +        media_type="video/mp4",                                
+      68 +        filename=f"{stem}_{width}x{height}.mp4",               
+      69 +        background=cleanup,  # delete the temp folder after sen
+         +ding the file                                                  
+      70 +    )                                                          
+
+● Write(tests/test_resolution.py)
+  ⎿  Wrote 88 lines to tests/test_resolution.py
+       1 """Tests for the POST /resolution endpoint (change video resolut
+         ion)."""
+       2 
+       3 from pathlib import Path
+       4 import sys
+       5 
+       6 import pytest
+       7 from fastapi.testclient import TestClient
+       8 
+       9 # Add seminar2/ to the path so tests work from the repo root or 
+     … +80 lines (~3 KB) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All 11 pass. Next I'll add the deliverables (requirements, README, PROMPTS),
+  then run a quick check on the real BBB clip if Drive is mounted.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2 && cat > requirements.txt
+      <<'EOF'
+      fastapi>=0.110…)
+  ⎿  bbb_1080p.mp4
+     bbb_20s.mp4
+  ⎿  Created requirements.txt +5
+      1 +fastapi>=0.110                                                  
+      2 +uvicorn[standard]>=0.29                                         
+      3 +python-multipart>=0.0.9                                         
+      4 +httpx>=0.27                                                     
+      5 +pytest>=8.0                                                     
+  ⎿  Created README.md +19
+       1 +# Seminar 2 – MPEG-4 Lab API                                   
+       2 +                                                               
+       3 +FastAPI service that takes MP4 videos apart using FFmpeg (all c
+         +alls go through `services/ffmpeg.py`).                         
+       4 +                                                               
+       5 +Run: `cd seminar2 && uvicorn app.main:app --reload` · Tests: `p
+         +ytest seminar2/tests -v` (from repo root)                      
+       6 +                                                               
+       7 +## Endpoints                                                   
+       8 +                                                               
+       9 +| Method | Path | What it does |                               
+      10 +|---|---|---|                                                  
+      11 +| GET | `/health` | Health check → `{"status": "ok"}` |        
+      12 +| POST | `/resolution` | Rescales an uploaded video to `width`x
+         +`height` (even numbers, 1–7680). Returns MP4 (H.264, audio copi
+         +ed). |                                                         
+      13 +                                                               
+      14 +```bash                                                        
+      15 +curl http://localhost:8000/health                              
+      16 +curl -X POST http://localhost:8000/resolution \                
+      17 +  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" \   
+      18 +  -F width=640 -F height=360 -o bbb_640x360.mp4                
+      19 +```                                                            
+  ⎿  Created PROMPTS.md +25
+       1 +# Prompts log – Seminar 2                                      
+       2 +                                                               
+       3 +## Exercise: change resolution (`POST /resolution`)            
+       4 +                                                               
+       5 +**Prompt used**                                                
+       6 +> Add an endpoint to the seminar2 API that changes the resoluti
+         +on of a video using FFmpeg. Add tests for it.                  
+       7 +                                                               
+       8 +**What the agent did**                                         
+       9 +- Created `services/ffmpeg.py`: `run_ffmpeg` / `run_ffprobe` wr
+         +appers (list args, no `shell=True`,                            
+      10 +  `-y -hide_banner`, raise `FFmpegError(stderr)` on non-zero ex
+         +it) + `probe_json` helper (`ffprobe -of json`).                
+      11 +- Created `services/resolution.py`: `change_resolution()` (`-vf
+         + scale=W:H`, libx264 + yuv420p, audio copied,                  
+      12 +  `+faststart`) and `get_resolution()` (via ffprobe JSON).     
+      13 +- Added `POST /resolution` in `app/main.py`: `UploadFile` + `wi
+         +dth`/`height` form fields (1–7680, must be even                
+      14 +  because yuv420p halves chroma resolution → 422 otherwise), te
+         +mp folder removed by a `BackgroundTask`,                       
+      15 +  FFmpeg failure → 400 with FFmpeg's message.                  
+      16 +- Added `tests/test_resolution.py`: synthetic 320x240 `testsrc`
+         + + `sine` clip fixture; tests for downscale,                   
+      17 +  upscale, invalid sizes (0, negative, huge, non-numeric, odd →
+         + 422), missing file (422), non-video file (400).               
+      18 +- Created `requirements.txt` and `README.md`.                  
+      19 +                                                               
+      20 +**What we had to fix by hand**                                 
+      21 +- _(fill in after review)_                                     
+      22 +                                                               
+      23 +**How it was verified**                                        
+      24 +- `pytest seminar2/tests -v` → 11 passed.                      
+      25 +- Manual check with `bbb_20s.mp4` + ffprobe on the output (see 
+         +`screenshots/`).                                               
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I added a POST /resolution endpoint that changes a video's resolution with
+  FFmpeg, plus tests. All 11 tests pass (pytest seminar2/tests -v), and it
+  worked on the real bbb_20s.mp4: asking for 640x360 returned a 640x360 H.264
+  MP4 with its audio, and the temp folder was removed afterwards.
+
+  How it works
+  - You upload a video with width and height, and get back an MP4 at that size.
+    The video is re-encoded to H.264 and the audio is copied as it is.
+  - Width and height must be even numbers from 1 to 7680, because H.264 in this
+    format needs even sizes. Anything else, or a missing file, gives a 422
+    error.
+  - If FFmpeg fails (for example on a file that isn't a video), the endpoint
+    returns 400 with FFmpeg's message.
+
+  Tests (tests/test_resolution.py, using a small generated test video with
+  sound)
+  - Making the video smaller and larger, and checking the output size with
+    ffprobe.
+  - Bad sizes: 0, negative, too large, not a number, odd.
+  - Missing upload, and a file that isn't a video.
+
+  New files
+  - services/ffmpeg.py: the single place that runs FFmpeg and ffprobe, as
+    AI_CONTEXT.md asks. It didn't exist yet.
+  - services/resolution.py: the resize logic.
+  - requirements.txt and README.md, which also didn't exist yet. The README has
+    a curl example.
+  - PROMPTS.md, with this exercise's section. The "what we had to fix by hand"
+    part is left for you to fill in.
+
+  Things to decide:
+  - Only one audio track is kept. FFmpeg keeps one audio track by default, so
+    the 1080p film (which has both mp3 and ac3) would lose one. In my check the
+    output kept only the ac3 track. If you want every track kept, I can add -map
+    0.
+  - Aspect ratio isn't preserved. You have to give both width and height;
+    there's no option yet to set one and have the other calculated.
+
+  As the project rules say, I haven't committed anything. A suggested commit
+  message is feat(seminar2): add /resolution endpoint with ffmpeg wrapper, plus
+  a separate test(seminar2): … commit for the tests.
+
+✻ Worked for 1m 29s · done 10:32 PM
+
+❯ /export ex1_log_with_context.txt                                              
+  ⎿  Conversation exported to
+     /content/Video_SCAV_Aitana_Ferran/seminar2/ex1_log_with_context.txt
+
+❯ clear                                                                         
+
+● To clear the conversation, type /clear with the slash. Typed as plain "clear"
+  it just came to me as a message.
+
+  Also, the export was saved to seminar2/ex1_log_with_context.txt, but
+  AI_CONTEXT.md says exported conversations go in seminar2/agent_logs/. Do you
+  want me to move it there?
+
+✻ Baked for 2s · done 10:46 PM
+
+❯ Improve the POST /resolution endpoint in seminar2:                            
+  1. Keep ALL audio tracks of the input video. Right now if the input has 2     
+  audio tracks (e.g. Big Buck Bunny has mp3 + ac3) the output only keeps one.   
+  2. Make width and height optional: if only one is given, calculate the other  
+  one keeping the aspect ratio (it must still be an even number). If none is    
+  given, return 422.                                                            
+     Add tests for both changes (use a synthetic test video with 2 audio        
+  tracks). Update README.md. Don't commit.                                      
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Write(services/resolution.py)
+  ⎿  Added 25 lines, removed 6 lines
+       3  from services.ffmpeg import probe_json, run_ffmpeg
+       4 
+       5 
+       6 -def change_resolution(input_path: str, output_path: str, width:
+         - int, height: int) -> None:                                    
+       6 +def build_scale_filter(width: int | None, height: int | None) -
+         +> str:                                                         
+       7 +    """Return the ``scale`` filter for the requested size.     
+       8 +                                                               
+       9 +    If one dimension is missing, FFmpeg computes it from the in
+         +put aspect                                                     
+      10 +    ratio: ``-2`` means "keep the aspect ratio and round to an 
+         +even number"                                                   
+      11 +    (needed by yuv420p). See https://trac.ffmpeg.org/wiki/Scali
+         +ng                                                             
+      12 +    """                                                        
+      13 +    if width is None and height is None:                       
+      14 +        raise ValueError("at least one of width or height is re
+         +quired")                                                       
+      15 +    w = width if width is not None else -2                     
+      16 +    h = height if height is not None else -2                   
+      17 +    return f"scale={w}:{h}"                                    
+      18 +                                                               
+      19 +                                                               
+      20 +def change_resolution(                                         
+      21 +    input_path: str, output_path: str, width: int | None, heigh
+         +t: int | None                                                  
+      22 +) -> None:                                                     
+      23      """Rescale the video stream of ``input_path`` to ``width`` 
+          x ``height``.
+      24 
+      25 +    One of the two dimensions may be ``None`` to keep the aspec
+         +t ratio.                                                       
+      26      The video is re-encoded with H.264 (libx264, yuv420p) becau
+          se scaling
+      10 -    needs decoded frames; the audio is copied untouched (no qua
+         -lity loss).                                                    
+      11 -    ``-movflags +faststart`` puts the MP4 index at the start of
+         - the file so                                                   
+      12 -    it can be played while downloading.                        
+      27 +    needs decoded frames. ALL audio tracks are copied untouched
+         +: by default                                                   
+      28 +    FFmpeg only keeps one audio stream, so we map them explicit
+         +ly.                                                            
+      29 +    ``-movflags +faststart`` puts the MP4 index at the start of
+         + the file.                                                     
+      30      """
+      31      run_ffmpeg([
+      32          "-i", input_path,
+      16 -        "-vf", f"scale={width}:{height}",                      
+      33 +        "-map", "0:v:0",  # first video stream                 
+      34 +        "-map", "0:a?",   # every audio stream ('?' = fine if t
+         +here is none)                                                  
+      35 +        "-vf", build_scale_filter(width, height),              
+      36          "-c:v", "libx264",
+      18 -        "-pix_fmt", "yuv420p",  # yuv420p needs even dimensions
+         - (validated in API)                                            
+      37 +        "-pix_fmt", "yuv420p",  # yuv420p needs even dimensions
+      38          "-c:a", "copy",
+      39          "-movflags", "+faststart",
+      40          output_path,
+
+● Update(app/main.py)
+  ⎿  Added 17 lines, removed 6 lines
+      43  @app.post("/resolution", response_class=FileResponse)
+      44  def resize_video(
+      45      video: UploadFile = File(..., description="Video to rescale
+          "),
+      46 -    width: int = Form(..., gt=0, le=MAX_DIMENSION, description=
+         -"Output width (even)"),                                        
+      47 -    height: int = Form(..., gt=0, le=MAX_DIMENSION, description
+         -="Output height (even)"),                                      
+      46 +    width: int | None = Form(                                  
+      47 +        None, gt=0, le=MAX_DIMENSION, description="Output width
+         + (even). Optional."                                            
+      48 +    ),                                                         
+      49 +    height: int | None = Form(                                 
+      50 +        None, gt=0, le=MAX_DIMENSION, description="Output heigh
+         +t (even). Optional."                                           
+      51 +    ),                                                         
+      52  ) -> FileResponse:
+      49 -    """Return the uploaded video rescaled to ``width`` x ``heig
+         -ht`` (MP4, H.264)."""                                          
+      53 +    """Return the uploaded video rescaled (MP4, H.264, all audi
+         +o tracks kept).                                                
+      54 +                                                               
+      55 +    Give ``width``, ``height`` or both. If only one is given, t
+         +he other is                                                    
+      56 +    computed keeping the aspect ratio (rounded to an even numbe
+         +r).                                                            
+      57 +    """                                                        
+      58 +    if width is None and height is None:                       
+      59 +        raise HTTPException(status_code=422, detail="give at le
+         +ast width or height")                                          
+      60      # H.264 with yuv420p chroma subsampling needs even width an
+          d height.
+      51 -    if width % 2 or height % 2:                                
+      61 +    if (width is not None and width % 2) or (height is not None
+         + and height % 2):                                              
+      62          raise HTTPException(status_code=422, detail="width and 
+          height must be even numbers")
+      63 
+      64      workdir = tempfile.mkdtemp(prefix="s2_resolution_")
+      65      cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_err
+          ors=True)
+      66      try:
+      67          input_path = _save_upload(video, workdir)
+      58 -        output_path = str(Path(workdir) / f"output_{width}x{hei
+         -ght}.mp4")                                                     
+      68 +        output_path = str(Path(workdir) / "output.mp4")        
+      69          change_resolution(input_path, output_path, width, heigh
+          t)
+      70 +        out_w, out_h = get_resolution(output_path)  # real size
+         + (one may be computed)                                         
+      71      except FFmpegError as exc:
+      72          shutil.rmtree(workdir, ignore_errors=True)
+      73          raise HTTPException(status_code=400, detail=f"FFmpeg er
+          ror: {exc.stderr}") from exc
+     ...
+      76      return FileResponse(
+      77          output_path,
+      78          media_type="video/mp4",
+      68 -        filename=f"{stem}_{width}x{height}.mp4",               
+      79 +        filename=f"{stem}_{out_w}x{out_h}.mp4",                
+      80          background=cleanup,  # delete the temp folder after sen
+          ding the file
+      81      )
+
+● Update(app/main.py)
+  ⎿  Added 1 line, removed 1 line
+       9  from starlette.background import BackgroundTask
+      10 
+      11  from services.ffmpeg import FFmpegError
+      12 -from services.resolution import change_resolution              
+      12 +from services.resolution import change_resolution, get_resoluti
+         +on                                                             
+      13 
+      14  app = FastAPI(
+      15      title="Seminar 2 API",
+
+● Now the tests: a 2-audio-track fixture (mp3 + ac3, like BBB) and new cases.
+
+● Bash(python - <<'EOF'
+      p = "tests/test_resolution.py"…)
+  ⎿  rootdir: /content/Video_SCAV_Aitana_Ferran
+     plugins: platformdirs-4.14.3, anyio-4.16.0, typeguard-4.6.0, langsmith
+     -0.14.17
+     … +26 lines (ctrl+o to expand)
+  ⎿  Updated tests/test_resolution.py +82 -3
+      31      return path
+      32 
+      33 
+      34 -def _post(video: Path, width: object, height: object):         
+      35 -    """Send ``video`` to /resolution with the given form values
+         -."""                                                           
+      34 +@pytest.fixture(scope="module")                                
+      35 +def two_audio_video(tmp_path_factory: pytest.TempPathFactory) -
+         +> Path:                                                        
+      36 +    """Generate a 1 s, 320x240 video with TWO audio tracks (mp3
+         + + ac3, like BBB)."""                                          
+      37 +    path = tmp_path_factory.mktemp("media") / "two_audio.mp4"  
+      38 +    run_ffmpeg([                                               
+      39 +        "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:dura
+         +tion=1",                                                       
+      40 +        "-f", "lavfi", "-i", "sine=frequency=440:duration=1",  
+      41 +        "-f", "lavfi", "-i", "sine=frequency=880:duration=1",  
+      42 +        "-map", "0:v", "-map", "1:a", "-map", "2:a",           
+      43 +        "-c:v", "libx264", "-pix_fmt", "yuv420p",              
+      44 +        "-c:a:0", "libmp3lame", "-c:a:1", "ac3",               
+      45 +        "-shortest", str(path),                                
+      46 +    ])                                                         
+      47 +    return path                                                
+      48 +                                                               
+      49 +                                                               
+      50 +def _post(video: Path, width: object = None, height: object = N
+         +one):                                                          
+      51 +    """Send ``video`` to /resolution; ``None`` values are not s
+         +ent at all."""                                                 
+      52 +    data = {k: str(v) for k, v in {"width": width, "height": he
+         +ight}.items() if v is not None}                                
+      53      with open(video, "rb") as fh:
+      54          return client.post(
+      55              "/resolution",
+      56              files={"video": (video.name, fh, "video/mp4")},
+      40 -            data={"width": str(width), "height": str(height)}, 
+      57 +            data=data,                                         
+      58          )
+      59 
+      60 
+      61 +def _audio_codecs(path: Path) -> list[str]:                    
+      62 +    """Return the codec names of all audio streams of a file, i
+         +n order."""                                                    
+      63 +    streams = probe_json(str(path))["streams"]                 
+      64 +    return [s["codec_name"] for s in streams if s["codec_type"]
+         + == "audio"]                                                   
+      65 +                                                               
+      66 +                                                               
+      67  def test_resolution_changes_video_size(sample_video: Path, tmp_
+          path: Path) -> None:
+     … +64 lines (ctrl+o to expand)
+
+● 19/19 pass. Next, a check on the real BBB clip:
+
+  Ran 1 shell command (ctrl+o to expand)
+● Width-only scaling works on BBB (640 → 640x360), though the test clip has just
+  one audio track, so the two-track case is covered by the synthetic mp3+ac3
+  test instead. Writing the docs next. · summary
+
+● Bash(python - <<'EOF'
+      p = "README.md"…)
+  ⎿   M seminar2/PROMPTS.md
+      M seminar2/README.md
+      M seminar2/app/main.py
+     … +2 lines (ctrl+o to expand)
+  ⎿  Updated README.md +5 -1
+       9  | Method | Path | What it does |
+      10  |---|---|---|
+      11  | GET | `/health` | Health check → `{"status": "ok"}` |
+      12 -| POST | `/resolution` | Rescales an uploaded video to `width`x
+         -`height` (even numbers, 1–7680). Returns MP4 (H.264, audio copi
+         -ed). |                                                         
+      12 +| POST | `/resolution` | Rescales an uploaded video. Give `widt
+         +h`, `height` or both (even, 1–7680); if only one is given the o
+         +ther keeps the aspect ratio (rounded to even). Neither → 422. R
+         +eturns MP4 (H.264) with **all** audio tracks copied. |         
+      13 
+      14  ```bash
+      15  curl http://localhost:8000/health
+      16  curl -X POST http://localhost:8000/resolution \
+      17    -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" \
+      18    -F width=640 -F height=360 -o bbb_640x360.mp4
+      19 +# only width -> height computed keeping the aspect ratio (640x3
+         +60 for 16:9)                                                   
+      20 +curl -X POST http://localhost:8000/resolution \                
+      21 +  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" \   
+      22 +  -F width=640 -o bbb_w640.mp4                                 
+      23  ```
+  ⎿  Updated PROMPTS.md +27
+      23  **How it was verified**
+      24  - `pytest seminar2/tests -v` → 11 passed.
+      25  - Manual check with `bbb_20s.mp4` + ffprobe on the output (see
+          `screenshots/`).
+      26 +                                                               
+      27 +## Exercise: improve `POST /resolution` (all audio tracks + asp
+         +ect ratio)                                                     
+      28 +                                                               
+      29 +**Prompt used**                                                
+      30 +> Improve the POST /resolution endpoint in seminar2:           
+      31 +> 1. Keep ALL audio tracks of the input video. Right now if the
+         + input has 2 audio tracks (e.g. Big Buck Bunny has mp3 + ac3) t
+         +he output only keeps one.                                      
+      32 +> 2. Make width and height optional: if only one is given, calc
+         +ulate the other one keeping the aspect ratio (it must still be 
+         +an even number). If none is given, return 422.                 
+      33 +> Add tests for both changes (use a synthetic test video with 2
+         + audio tracks). Update README.md. Don't commit.                
+      34 +                                                               
+      35 +**What the agent did**                                         
+      36 +- `services/resolution.py`: added `-map 0:v:0 -map 0:a?` so eve
+         +ry audio stream is copied (FFmpeg keeps only                   
+      37 +  one by default). New `build_scale_filter()`: a missing side b
+         +ecomes `-2` in `scale=W:H`, which keeps the                    
+      38 +  aspect ratio and rounds to an even number.                   
+      39 +- `app/main.py`: `width`/`height` are now optional form fields;
+         + neither → 422; any given value must still be                  
+      40 +  positive and even. The download filename uses the real output
+         + size (read with ffprobe).                                     
+      41 +- `tests/test_resolution.py`: new fixture with 2 audio tracks (
+         +mp3 + ac3, like BBB); tests for keeping both                   
+      42 +  tracks, width only (320x240 → 160x120), height only (→ 640x48
+         +0), odd computed side rounded to even                          
+      43 +  (height=100 → width 134), neither given (422), single invalid
+         + value (422).                                                  
+      44 +- README updated.                                              
+      45 +                                                               
+      46 +**What we had to fix by hand**                                 
+      47 +- _(fill in after review)_                                     
+      48 +                                                               
+      49 +**How it was verified**                                        
+      50 +- `pytest seminar2/tests -v` → 19 passed.                      
+      51 +- Manual: `bbb_20s.mp4` with only `width=640` → 640x360 h264 + 
+         +ac3. (`bbb_20s.mp4` has only one audio track,                  
+      52 +  so the two-track case is covered by the synthetic test.)     
+
+● POST /resolution now keeps every audio track, and width and height are
+  optional. All 19 tests pass (11 old, 8 new). Nothing is committed.
+
+  1. All audio tracks are kept
+  - FFmpeg keeps only one audio track unless told otherwise, so the command now
+    asks for the first video stream plus every audio stream (-map 0:v:0 -map 
+    0:a?). The audio is still copied as it is.
+  - A new test video has two audio tracks, mp3 and ac3 like BBB. The test
+    confirms the output has both, in the same order.
+  - bbb_20s.mp4 only has one audio track (ac3), so the clip itself couldn't show
+    the difference: in the last exercise its output didn't lose anything. Only
+    the synthetic test checks the two-track case. The full bbb_1080p.mp4 should
+    keep both tracks now, but I didn't run it.
+
+  2. Optional width and height
+  - If you give only one, FFmpeg works out the other from the original aspect
+    ratio and rounds it to an even number (scale=W:-2 or scale=-2:H).
+  - Giving neither returns 422. Any value you do give must still be even and
+    between 1 and 7680.
+  - The download filename now uses the real output size, read with ffprobe, so
+    it's right even when one side was calculated.
+  - New tests cover width only (320x240 becomes 160x120), height only (becomes
+    640x480), and a calculated side that has to be rounded (height 100 gives an
+    even width of about 134). They also check that giving neither, or a single
+    odd or zero value, returns 422.
+  - On the real clip, sending only width=640 gave a 640x360 output with the ac3
+    audio.
+
+  Docs
+  - README.md describes the new behaviour and has a width-only curl example.
+  - I also added this exercise's section to PROMPTS.md, because AI_CONTEXT.md
+    requires it. Its "fixed by hand" part is left for you.
+
+✻ Worked for 1m 22s · done 10:48 PM
+
+❯ In seminar2, modify the existing POST /resolution endpoint with the following 
+  requirements:                                                                 
+                                                                                
+  1. Preserve ALL audio tracks: Ensure that all original audio tracks are kept  
+  and maintained in the output without loss, merging, or omission.              
+  2. Automatic Aspect Ratio Scaling & Validation:                               
+     - If only width OR height is provided, calculate the missing dimension     
+  automatically while maintaining the original aspect ratio.                    
+     - Ensure the calculated dimension is an even number (divisible by 2), as   
+  H.264 with 4:2:0 chroma subsampling requires even dimensions.                 
+     - If neither width nor height is provided, return a 422 status code error. 
+  3. Add Tests: Write comprehensive tests covering audio track preservation,    
+  proportional scaling (including even-number rounding), and the 422 validation 
+  error.                                                                        
+                                                                                
+  Don't commit.                                                                 
+
+● This is the same change I made in the previous turn. Let me check the code is
+  still in that state before deciding what's missing.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All 19 tests pass and the requirements from last turn are in place. I'm adding
+  tests for the untested cases: the "without loss" audio check, rounding when
+  only width is given, and a video with no audio. · summary
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2 && python - <<'EOF'
+      p = "tests/test_resolution.py"…)
+  ⎿  seminar2/tests/test_resolution.py::test_resolution_keeps_all_audio_tra
+     cks PASSED [ 45%]
+     seminar2/tests/test_resolution.py::test_resolution_audio_is_bit_exact
+     … +11 lines (ctrl+o to expand)
+  ⎿  Updated tests/test_resolution.py +58
+      58          )
+      59 
+      60 
+      61 +def _audio_packet_hashes(path: Path) -> list[str]:             
+      62 +    """Return one MD5 per audio stream, computed over its compr
+         +essed packets.                                                 
+      63 +                                                               
+      64 +    ``-c copy -f streamhash`` hashes the packet data without de
+         +coding, so equal                                               
+      65 +    hashes mean the audio was copied bit-exact (no re-encoding 
+         += no loss).                                                    
+      66 +    """                                                        
+      67 +    result = run_ffmpeg([                                      
+      68 +        "-i", str(path), "-map", "0:a", "-c", "copy",          
+      69 +        "-f", "streamhash", "-hash", "md5", "-",               
+      70 +    ])                                                         
+      71 +    return [line.split("=", 1)[1] for line in result.stdout.spl
+         +itlines() if "=" in line]                                      
+      72 +                                                               
+      73 +                                                               
+      74  def _audio_codecs(path: Path) -> list[str]:
+      75      """Return the codec names of all audio streams of a file, i
+          n order."""
+      76      streams = probe_json(str(path))["streams"]
+     ...
+      120      assert get_resolution(str(out)) == (160, 120)
+      121 
+      122 
+      123 +def test_resolution_audio_is_bit_exact(two_audio_video: Path, 
+          +tmp_path: Path) -> None:                                      
+      124 +    """Every audio track is copied unchanged: same packets, ch
+          +annels and sample rate."""                                    
+      125 +    response = _post(two_audio_video, width=160)              
+      126 +    assert response.status_code == 200                        
+      127 +    out = tmp_path / "out.mp4"                                
+      128 +    out.write_bytes(response.content)                         
+      129 +                                                              
+      130 +    assert _audio_packet_hashes(out) == _audio_packet_hashes(t
+          +wo_audio_video)                                               
+      131 +                                                              
+      132 +    def audio_props(path: Path) -> list[tuple]:               
+      133 +        streams = probe_json(str(path))["streams"]            
+      134 +        return [                                              
+      135 +            (s["codec_name"], s["channels"], s["sample_rate"])
+      136 +            for s in streams if s["codec_type"] == "audio"    
+      137 +        ]                                                     
+      138 +                                                              
+      139 +    assert audio_props(out) == audio_props(two_audio_video)   
+      140 +                                                              
+     … +36 lines (ctrl+o to expand)
+
+● Next, a check that the bit-exact test can actually fail: the hashes must
+  exist, and they must change when the audio is re-encoded.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The hashes catch re-encoding, so the bit-exact test is meaningful. Last, I'll
+  add these tests to the PROMPTS.md section:
+
+● Bash(cat >> PROMPTS.md <<'EOF'…)
+  ⎿  Updated PROMPTS.md +15
+      50  - `pytest seminar2/tests -v` → 19 passed.
+      51  - Manual: `bbb_20s.mp4` with only `width=640` → 640x360 h264 +
+          ac3. (`bbb_20s.mp4` has only one audio track,
+      52    so the two-track case is covered by the synthetic test.)
+      53 +                                                               
+      54 +### Follow-up prompt (same exercise, reworded requirements)    
+      55 +> In seminar2, modify the existing POST /resolution endpoint: 1
+         +. Preserve ALL audio tracks ... without loss,                  
+      56 +> merging, or omission. 2. Automatic aspect ratio scaling & val
+         +idation (missing side computed, even number,                   
+      57 +> neither → 422). 3. Add comprehensive tests ... Don't commit. 
+      58 +                                                               
+      59 +**What the agent did**                                         
+      60 +- Checked that the endpoint already met all three requirements 
+         +(from the previous prompt); no endpoint change.                
+      61 +- Added tests for the gaps: audio copied **bit-exact** (MD5 of 
+         +every audio stream's packets via                               
+      62 +  `-c copy -f streamhash`, plus codec/channels/sample rate matc
+         +h); input **without audio** still works;                       
+      63 +  **width-only** rounding (320x240, width=150 → height 112.5 ro
+         +unded to an even number).                                      
+      64 +- Checked that the hash helper detects re-encoding (hashes diff
+         +er after re-encoding to ac3).                                  
+      65 +                                                               
+      66 +**How it was verified**                                        
+      67 +- `pytest seminar2/tests -v` → 22 passed.                      
+
+● The endpoint already met all three requirements from your previous prompt, so
+  I didn't change it this time. I only added tests: there are now 22, and all
+  pass. Nothing is committed.
+
+  What was already in place
+  - All audio tracks: every audio stream is mapped and copied without
+    re-encoding, so tracks are never merged or dropped.
+  - Aspect ratio: if you give only width or only height, FFmpeg calculates the
+    other side and rounds it to an even number. Any value you do give must be
+    even. Giving neither returns 422.
+
+  New tests in tests/test_resolution.py
+  - Audio is unchanged: each audio track's compressed data is hashed before and
+    after, and the hashes must match. Codec, number of channels and sample rate
+    must match too. I checked that these hashes do change when the audio is
+    re-encoded, so the test would catch a loss.
+  - Rounding with only width: 320x240 with width=150 would give a height of
+    112.5, and the output height must be an even number. The height-only case
+    was already tested.
+  - Video with no audio: it still works and returns a video with no audio
+    tracks.
+
+  Already covered before:
+  - Keeping both mp3 and ac3 tracks.
+  - Width only, height only, and rounding when only height is given.
+  - 422 when neither is given, and for a single odd or zero value.
+
+  I added a short follow-up section for this prompt to PROMPTS.md.
+
+✻ Cooked for 52s · done 10:51 PM
