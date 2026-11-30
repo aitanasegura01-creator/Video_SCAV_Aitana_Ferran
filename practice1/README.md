@@ -44,4 +44,6 @@ python -m pytest -q
 
 ## Required screenshot
 
-The exercise asks for a screenshot of `/docs` served from the container. Start the Docker container using the commands above, open `http://localhost:8000/docs`, and take a screenshot while the container is running. This repository change does not include a fabricated screenshot; add your own screenshot here after verifying it locally if your instructor requires the image in the repository.
+Here is the interactive API documentation (`/docs`) served from the Docker container:
+
+![Swagger UI served by the container](screenshots/docs.png)
