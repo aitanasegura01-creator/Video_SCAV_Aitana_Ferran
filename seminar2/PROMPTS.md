@@ -1,5 +1,29 @@
 # Prompts log – Seminar 2
 
+## Exercise 1 - AI context (`AI_CONTEXT.md`)
+
+**Tools used**
+- Claude (chat, claude.ai) as a step-by-step guide: it helped set up Colab + GitHub and drafted `AI_CONTEXT.md` and `EX1_COMPARISON.md` (we reviewed them).
+- Claude Code (Opus 5.5) as the coding agent, in the Colab terminal.
+
+**Prompt given to the agent** (identical in both runs, suggested by the Claude chat; kept short and vague on purpose to test the effect of the context file)
+> Add an endpoint to the seminar2 API that changes the resolution of a video using FFmpeg. Add tests for it.
+
+**Method**
+- Run A: branch `ex1-no-context`, no context file. Log: `agent_logs/ex1_log_no_context.txt`
+- Run B: branch `ex1-with-context`, fresh session, `CLAUDE.md` imports `AI_CONTEXT.md`. Log: `agent_logs/ex1_log_with_context.txt`
+- Comparison and conclusion: `EX1_COMPARISON.md`. Run B was kept and merged into `main`.
+
+**What we had to fix by hand**
+- The first PR merged the wrong branch (run A). Fixed with `git revert` + merging `ex1-with-context`.
+- Exported logs were saved in the wrong folder; moved them to `agent_logs/`.
+
+**How it was verified**
+- `pytest seminar2/tests -v` on both branches (A: 13 passed, B: 11 passed).
+- `/memory` in Claude Code showed `AI_CONTEXT.md` was loaded in run B.
+
+---
+
 ## Exercise 2 - Resolution (`POST /resolution`)
 
 **Prompts**
