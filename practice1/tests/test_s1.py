@@ -1,9 +1,18 @@
 """Regression tests for the S1 image-processing service classes."""
 
+from pathlib import Path
+import sys
+
 import numpy as np
 import pytest
 
-from practice1.services import ColorTranslator, DWTProcessor, JPEGCompressor, MiniJPEGImage
+# Add practice1/ so these tests work both from the repository root and from
+# inside practice1/ (as the exercise instructions require).
+PRACTICE1_ROOT = Path(__file__).resolve().parents[1]
+if str(PRACTICE1_ROOT) not in sys.path:
+    sys.path.insert(0, str(PRACTICE1_ROOT))
+
+from services import ColorTranslator, DWTProcessor, JPEGCompressor, MiniJPEGImage
 
 
 @pytest.fixture
