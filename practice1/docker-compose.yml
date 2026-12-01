@@ -1,0 +1,31 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      FFMPEG_SERVICE_URL: http://ffmpeg:8081
+      PRACTICE1_SHARED_DIR: /shared
+    volumes:
+      - practice1_shared:/shared
+    depends_on:
+      ffmpeg:
+        condition: service_healthy
+
+  ffmpeg:
+    build:
+      context: ./exercise_02_ffmpeg
+      dockerfile: Dockerfile
+    volumes:
+      - practice1_shared:/shared
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=2)"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+      start_period: 2s
+
+volumes:
+  practice1_shared:

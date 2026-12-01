@@ -1,12 +1,13 @@
-# Build a small image whose entrypoint is the FFmpeg command-line tool.
+# Build a small image with FFmpeg and a minimal HTTP bridge for the API container.
 FROM debian:bookworm-slim
 
-# Install FFmpeg from Debian packages and discard apt metadata to keep the
-# resulting image smaller.
 RUN apt-get update \
-    && apt-get install --no-install-recommends --yes ffmpeg \
+    && apt-get install --no-install-recommends --yes ffmpeg python3 \
     && rm -rf /var/lib/apt/lists/*
 
-# Running the container executes FFmpeg; command-line arguments are forwarded.
-ENTRYPOINT ["ffmpeg"]
-CMD ["-version"]
+WORKDIR /app
+COPY server.py /app/server.py
+RUN mkdir -p /shared
+VOLUME ["/shared"]
+EXPOSE 8081
+CMD ["python3", "/app/server.py"]

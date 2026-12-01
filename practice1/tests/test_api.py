@@ -70,3 +70,26 @@ def test_jpeg_encode_returns_size_and_psnr() -> None:
 def test_invalid_image_is_rejected() -> None:
     response = client.post("/image/resize", data={"width": "10", "height": "8"}, files={"file": ("bad.png", b"not an image", "image/png")})
     assert response.status_code == 400
+
+
+def test_ffmpeg_resize_route_calls_container_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    output = BytesIO()
+    Image.new("RGB", (7, 5), (10, 20, 30)).save(output, format="PNG")
+    calls: list[tuple[bytes, int, int]] = []
+
+    def fake_resize(image: bytes, width: int, height: int) -> bytes:
+        calls.append((image, width, height))
+        return output.getvalue()
+
+    monkeypatch.setattr("app.main.resize_with_ffmpeg", fake_resize)
+    response = client.post(
+        "/ffmpeg/resize",
+        data={"width": "7", "height": "5"},
+        files={"file": _png_upload()},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert len(calls) == 1
+    assert calls[0][1:] == (7, 5)
+    with Image.open(BytesIO(response.content)) as result:
+        assert result.size == (7, 5)

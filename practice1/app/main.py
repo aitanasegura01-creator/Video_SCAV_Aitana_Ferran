@@ -9,15 +9,17 @@ import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from PIL import Image
 
 from services.color import ColorTranslator
+from services.ffmpeg_client import FFmpegServiceError, resize_with_ffmpeg
 from services.image_processing import ImageProcessingError, load_image, resize_image, subsample_chroma
 from services.mini_jpeg import MiniJPEGEncoder
 
 app = FastAPI(
     title="Practice 1 API",
-    description="S1 image-processing services exposed as four interactive endpoints.",
-    version="1.1.0",
+    description="S1 image-processing services exposed as interactive endpoints.",
+    version="1.2.0",
 )
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -69,7 +71,6 @@ async def image_resize(
     image = await _read_image(file)
     output = resize_image(image, width, height)
     buffer = BytesIO()
-    from PIL import Image
     Image.fromarray(output, mode="RGB").save(buffer, format="PNG")
     return Response(content=buffer.getvalue(), media_type="image/png")
 
@@ -85,7 +86,6 @@ async def image_chroma(
     image = await _read_image(file)
     output = subsample_chroma(image, subsampling)
     buffer = BytesIO()
-    from PIL import Image
     Image.fromarray(output, mode="RGB").save(buffer, format="PNG")
     return Response(content=buffer.getvalue(), media_type="image/png")
 
@@ -106,3 +106,27 @@ async def jpeg_encode(
         "size_bytes": result.size_bytes,
         "psnr_db": result.psnr_db,
     }
+
+
+@app.post("/ffmpeg/resize", response_class=Response, summary="Resize an image in the FFmpeg container")
+def ffmpeg_resize(
+    file: Annotated[UploadFile, File(description="PNG or JPEG image to resize with FFmpeg")],
+    width: Annotated[int, Form(ge=1, le=4096, description="Output width in pixels")],
+    height: Annotated[int, Form(ge=1, le=4096, description="Output height in pixels")],
+) -> Response:
+    content = file.file.read(MAX_UPLOAD_BYTES + 1)
+    file.file.close()
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Image upload exceeds the 10 MiB limit")
+    try:
+        image = load_image(content)
+    except ImageProcessingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    normalized = BytesIO()
+    Image.fromarray(image, mode="RGB").save(normalized, format="PNG")
+    try:
+        resized_png = resize_with_ffmpeg(normalized.getvalue(), width, height)
+    except FFmpegServiceError as exc:
+        raise HTTPException(status_code=502, detail=f"FFmpeg service failed: {exc}") from exc
+    return Response(content=resized_png, media_type="image/png")
