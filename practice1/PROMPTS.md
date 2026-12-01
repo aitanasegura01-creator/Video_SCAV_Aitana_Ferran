@@ -28,8 +28,11 @@
 - Added `services/codec_battle.py`; JPEG and JPEG 2000 candidates are encoded in memory and the nearest attainable output size is selected for each codec. Results report the actual size and reconstruction metrics, rather than claiming the requested target is exact.
 - Added `POST /battle`, which accepts multipart `file` and `target_size_bytes`; target size is limited to 64 bytes–10 MiB, and existing image validation/10 MiB upload cap are reused.
 - Added PSNR and SSIM tests plus validation coverage. Added `scikit-image` as the SSIM implementation dependency so it is installed in the Docker image via `requirements.txt`.
-- **Manual check still required:** rebuild the API image and run the test suite in the development environment. Check that the selected Pillow build has JPEG 2000 support; the endpoint returns HTTP 503 with an explanatory detail if it does not.
-- **Manual fixes:** fill in any adjustments made after running the tests or exercising `/battle` here; do not claim changes that were not actually performed.
+- Verified the development environment with Pillow 13.0.0 and Python 3.14.2. The Pillow build supports JPEG 2000, and the endpoint test passed.
+- Executed `python -m pytest tests/test_api.py -v`: **11 tests passed**. This includes the `/battle` success test and the rejected target-size test.
+- No manual source-code fixes were required after running the Exercise 6 test suite.
+- No `/battle` request was executed against the running Uvicorn server beyond the test suite, so no live PSNR or SSIM result has been recorded here.
+- One Starlette deprecation warning appeared while running `TestClient`; it does not make the Exercise 6 tests fail.
 
 ## Implementation changes
 
