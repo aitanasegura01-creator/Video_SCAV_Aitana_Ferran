@@ -4,6 +4,7 @@ numpy
 scipy
 PyWavelets
 Pillow>=10.0
+scikit-image>=0.22,<1.0
 python-multipart>=0.0.9
 pytest
 httpx

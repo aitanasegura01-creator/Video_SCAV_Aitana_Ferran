@@ -11,6 +11,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from PIL import Image
 
+from services.codec_battle import compare_codecs
 from services.color import ColorTranslator
 from services.ffmpeg_client import FFmpegServiceError, resize_with_ffmpeg
 from services.image_processing import ImageProcessingError, load_image, resize_image, subsample_chroma
@@ -19,7 +20,7 @@ from services.mini_jpeg import MiniJPEGEncoder
 app = FastAPI(
     title="Practice 1 API",
     description="S1 image-processing services exposed as interactive endpoints.",
-    version="1.2.0",
+    version="1.3.0",
 )
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -130,3 +131,17 @@ def ffmpeg_resize(
     except FFmpegServiceError as exc:
         raise HTTPException(status_code=502, detail=f"FFmpeg service failed: {exc}") from exc
     return Response(content=resized_png, media_type="image/png")
+
+
+@app.post("/battle", summary="Compare JPEG and JPEG 2000 at a target file size")
+async def jpeg_jpeg2000_battle(
+    file: Annotated[UploadFile, File(description="PNG or JPEG image to compare")],
+    target_size_bytes: Annotated[int, Form(ge=64, le=10 * 1024 * 1024, description="Desired encoded size in bytes")],
+) -> dict[str, object]:
+    image = await _read_image(file)
+    try:
+        return compare_codecs(image, target_size_bytes)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

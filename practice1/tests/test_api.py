@@ -7,7 +7,7 @@ import sys
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, features
 
 PRACTICE1_ROOT = Path(__file__).resolve().parents[1]
 if str(PRACTICE1_ROOT) not in sys.path:
@@ -93,3 +93,29 @@ def test_ffmpeg_resize_route_calls_container_client(monkeypatch: pytest.MonkeyPa
     assert calls[0][1:] == (7, 5)
     with Image.open(BytesIO(response.content)) as result:
         assert result.size == (7, 5)
+
+
+@pytest.mark.skipif(not features.check_codec("jpg_2000"), reason="Pillow lacks JPEG 2000 support")
+def test_battle_returns_quality_metrics_for_both_codecs() -> None:
+    response = client.post(
+        "/battle",
+        data={"target_size_bytes": "500"},
+        files={"file": _png_upload()},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["target_size_bytes"] == 500
+    for codec in ("jpeg", "jpeg2000"):
+        assert result[codec]["size_bytes"] > 0
+        assert result[codec]["psnr_db"] > 0
+        assert -1 <= result[codec]["ssim"] <= 1
+        assert result[codec]["quality_parameter"] >= 1
+
+
+def test_battle_rejects_too_small_target_size() -> None:
+    response = client.post(
+        "/battle",
+        data={"target_size_bytes": "1"},
+        files={"file": _png_upload()},
+    )
+    assert response.status_code == 422

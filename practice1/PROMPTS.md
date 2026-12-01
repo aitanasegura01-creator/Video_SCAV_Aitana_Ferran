@@ -19,6 +19,18 @@
 >
 > Add tests and capture one `/docs` screenshot for each endpoint.
 
+## Exercise 6 prompt
+
+> Implement a FastAPI `POST /battle` endpoint for the S1 JPEG-versus-JPEG2000 image comparison. Accept an uploaded image and a target encoded file size in bytes. Encode the image using both JPEG and JPEG2000, choose for each codec the available quality/compression setting whose output size is closest to the target, decode each result, and return JSON with the actual byte size, PSNR, and SSIM for each codec. Validate uploads and parameters, add tests for the successful response and invalid size, include the required dependency in the API container, and document manual fixes here.
+
+## Exercise 6 implementation and manual fixes
+
+- Added `services/codec_battle.py`; JPEG and JPEG 2000 candidates are encoded in memory and the nearest attainable output size is selected for each codec. Results report the actual size and reconstruction metrics, rather than claiming the requested target is exact.
+- Added `POST /battle`, which accepts multipart `file` and `target_size_bytes`; target size is limited to 64 bytes–10 MiB, and existing image validation/10 MiB upload cap are reused.
+- Added PSNR and SSIM tests plus validation coverage. Added `scikit-image` as the SSIM implementation dependency so it is installed in the Docker image via `requirements.txt`.
+- **Manual check still required:** rebuild the API image and run the test suite in the development environment. Check that the selected Pillow build has JPEG 2000 support; the endpoint returns HTTP 503 with an explanatory detail if it does not.
+- **Manual fixes:** fill in any adjustments made after running the tests or exercising `/battle` here; do not claim changes that were not actually performed.
+
 ## Implementation changes
 
 - Kept the FastAPI application in `practice1/app/main.py`.
