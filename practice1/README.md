@@ -75,6 +75,14 @@ flowchart LR
 - `/battle` uses Pillow's JPEG and JPEG 2000 codecs. It selects the closest available output size to the requested target and reports the actual encoded size, PSNR, and SSIM for each codec. Encoded file sizes are discrete, so the target is not guaranteed to match exactly. The endpoint returns `503` if the Pillow build lacks JPEG 2000 support.
 - `/ffmpeg/resize` asks the FFmpeg container to resize an image. The API and FFmpeg service exchange file contents through a Compose named volume and communicate the job metadata over the Compose network.
 
+## Exercise 5 — Communication design justification
+
+For the communication design between the API and the FFmpeg container, we have employed a hybrid architecture: a shared Docker volume (`shared_media`) for file exchange, combined with a lightweight HTTP request to notify the system of an event.
+The primary reason for this is efficiency; transferring large video files or images via HTTP requests between containers consumes significant bandwidth and memory.
+By using a shared volume, both containers gain direct access to the same file system, making read and write operations instantaneous.
+Meanwhile, we use an HTTP request (POST `/process`) solely to transmit metadata, such as the file name.
+We opted against more complex alternatives—such as using message queues or executing commands directly from the API via `docker exec`—because the latter would require exposing the Docker socket, which poses a security risk. Therefore, this combination offers us a decoupled, safe and highly efficient system.
+
 ## API endpoints and curl examples
 
 Run the examples from `practice1/` while Compose is running. They use the bundled `screenshots/ex4_resize.png` image. `curl -o` writes the binary image responses to local files.
@@ -150,6 +158,38 @@ curl -fS -X POST http://localhost:8000/battle \
   -F 'file=@screenshots/ex4_resize.png' \
   -F 'target_size_bytes=5000'
 ```
+
+## Exercise 7 — AI test failure and Docker coverage
+
+The AI-generated FFmpeg response mocks represented `response.headers` as a dictionary. The real `urllib` response supplies header methods, and `resize_with_ffmpeg()` calls `response.headers.get_content_type()`. This caused an `AttributeError` and the test failed before reaching the behavior under test.
+
+The mocks were corrected to use `email.message.Message`, assign `Content-Type`, and consequently provide `get_content_type()` as the production code expects.
+
+Docker verification: **36 tests passed** and **96.19% total coverage**.
+
+![pytest and coverage output in Docker](screenshots/ex7_coverage.png)
+
+## Exercise 4 API screenshots
+
+### RGB to YUV
+
+![RGB to YUV Swagger endpoint](screenshots/ex4_color.png.png)
+
+### Resize
+
+![Resize Swagger endpoint](screenshots/ex4_resize.png)
+
+### Chroma subsampling
+
+![Chroma Swagger endpoint](screenshots/ex4_chroma.png)
+
+### Mini-JPEG
+
+![Mini-JPEG Swagger endpoint](screenshots/ex4_jpeg.png)
+
+## Exercise 6 — JPEG versus JPEG 2000
+
+![Battle Swagger endpoint](screenshots/ex6_battle.png)
 
 ## Run the test suite and coverage in Docker
 

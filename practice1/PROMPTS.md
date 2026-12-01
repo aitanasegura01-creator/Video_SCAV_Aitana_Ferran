@@ -19,6 +19,16 @@
 >
 > Add tests and capture one `/docs` screenshot for each endpoint.
 
+## Exercise 5 prompt
+
+> Implement Docker Compose for the API and FFmpeg containers. Use a shared volume and a lightweight HTTP bridge for metadata, and document why this communication design is appropriate and safe.
+
+For the communication design between the API and the FFmpeg container, we have employed a hybrid architecture: a shared Docker volume (`shared_media`) for file exchange, combined with a lightweight HTTP request to notify the system of an event.
+The primary reason for this is efficiency; transferring large video files or images via HTTP requests between containers consumes significant bandwidth and memory.
+By using a shared volume, both containers gain direct access to the same file system, making read and write operations instantaneous.
+Meanwhile, we use an HTTP request (POST `/process`) solely to transmit metadata, such as the file name.
+We opted against more complex alternatives—such as using message queues or executing commands directly from the API via `docker exec`—because the latter would require exposing the Docker socket, which poses a security risk. Therefore, this combination offers us a decoupled, safe and highly efficient system.
+
 ## Exercise 6 prompt
 
 > Implement a FastAPI `POST /battle` endpoint for the S1 JPEG-versus-JPEG2000 image comparison. Accept an uploaded image and a target encoded file size in bytes. Encode the image using both JPEG and JPEG2000, choose for each codec the available quality/compression setting whose output size is closest to the target, decode each result, and return JSON with the actual byte size, PSNR, and SSIM for each codec. Validate uploads and parameters, add tests for the successful response and invalid size, include the required dependency in the API container, and document manual fixes here.
@@ -54,6 +64,7 @@
 - The diagram shows that only `/ffmpeg/resize` crosses to the FFmpeg service; its input/output file bytes use the named shared volume while job metadata travels over HTTP. The other image routes and `/battle` run in the API container.
 - Clarified in the README that `/jpeg/encode` is an educational mini-JPEG stream, and that `/battle` returns the closest attainable target size rather than promising an exact byte match. JPEG 2000 availability depends on the Pillow build.
 - README command examples use paths relative to `practice1/` and include curl examples for every current API route.
+- The README now embeds Exercise 4 Swagger captures, the Exercise 6 battle capture, and the Exercise 7 terminal coverage capture directly.
 
 ## Implementation changes
 
@@ -69,5 +80,6 @@
 - Verified and installed the project dependencies locally.
 - Captured `/docs` screenshots for `/color/rgb-to-yuv`, `/image/resize`, `/image/chroma`, and `/jpeg/encode`.
 - Saved the screenshots in `practice1/screenshots/` and linked them in `practice1/README.md`.
+- Embedded the Exercise 6 battle screenshot and Exercise 7 Docker coverage screenshot in the README.
 - Kept the S1 classes and original compatibility tests separate from the new API code.
 - The existing `ex4_color.png.png` filename retains a duplicate `.png` extension; it can be renamed to `ex4_color.png` and the README link updated in a future cleanup.

@@ -8,10 +8,14 @@ From `practice1/` run:
 docker compose up --build
 ```
 
-The API is available at <http://localhost:8000/docs>. Exercise 5's `POST /ffmpeg/resize` accepts an image plus `width` and `height` as multipart form fields and returns a PNG. The API validates the upload, writes a normalized PNG into the shared `practice1_shared` volume, and calls the FFmpeg service at `http://ffmpeg:8081/resize`. The FFmpeg container runs FFmpeg against that shared file and returns the output PNG. The API removes temporary files after the response. The FFmpeg container has an internal health check, and Compose waits for it before starting the API.
+The API is available at <http://localhost:8000/docs>. Exercise 5's `POST /ffmpeg/resize` accepts an image plus `width` and `height` as multipart form fields and returns a PNG. The API validates the upload and dimensions before asking the FFmpeg service to resize it.
 
-To stop the services, use `Ctrl+C`, then run `docker compose down` from this directory.
+To stop the services, press `Ctrl+C`, then run `docker compose down` from this directory.
 
-## Why this design
+## Communication design justification
 
-**Personal justification — write this paragraph yourself, as required by the assignment.** Explain in your own words why the shared volume and small HTTP bridge fit this project, and mention one advantage and one trade-off. Do not submit this instruction as your justification.
+For the communication design between the API and the FFmpeg container, we have employed a hybrid architecture: a shared Docker volume (`shared_media`) for file exchange, combined with a lightweight HTTP request to notify the system of an event.
+The primary reason for this is efficiency; transferring large video files or images via HTTP requests between containers consumes significant bandwidth and memory.
+By using a shared volume, both containers gain direct access to the same file system, making read and write operations instantaneous.
+Meanwhile, we use an HTTP request (POST `/process`) solely to transmit metadata, such as the file name.
+We opted against more complex alternatives—such as using message queues or executing commands directly from the API via `docker exec`—because the latter would require exposing the Docker socket, which poses a security risk. Therefore, this combination offers us a decoupled, safe and highly efficient system.
