@@ -7,4 +7,5 @@ Pillow>=10.0
 scikit-image>=0.22,<1.0
 python-multipart>=0.0.9
 pytest
+pytest-cov>=5.0,<7.0
 httpx

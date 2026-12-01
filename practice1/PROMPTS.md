@@ -28,11 +28,21 @@
 - Added `services/codec_battle.py`; JPEG and JPEG 2000 candidates are encoded in memory and the nearest attainable output size is selected for each codec. Results report the actual size and reconstruction metrics, rather than claiming the requested target is exact.
 - Added `POST /battle`, which accepts multipart `file` and `target_size_bytes`; target size is limited to 64 bytes–10 MiB, and existing image validation/10 MiB upload cap are reused.
 - Added PSNR and SSIM tests plus validation coverage. Added `scikit-image` as the SSIM implementation dependency so it is installed in the Docker image via `requirements.txt`.
-- Verified the development environment with Pillow 13.0.0 and Python 3.14.2. The Pillow build supports JPEG 2000, and the endpoint test passed.
-- Executed `python -m pytest tests/test_api.py -v`: **11 tests passed**. This includes the `/battle` success test and the rejected target-size test.
-- No manual source-code fixes were required after running the Exercise 6 test suite.
-- No `/battle` request was executed against the running Uvicorn server beyond the test suite, so no live PSNR or SSIM result has been recorded here.
-- One Starlette deprecation warning appeared while running `TestClient`; it does not make the Exercise 6 tests fail.
+- Verified in Codespaces with Pillow 13.0.0 / Python 3.14.2; JPEG 2000 was available. `python -m pytest tests/test_api.py -v` reported **11 passed**.
+- No manual source-code fixes were required after running that Exercise 6 test suite. A Starlette deprecation warning appeared but did not fail tests.
+
+## Exercise 7 prompt
+
+> Use FastAPI TestClient to generate and run automated tests for every endpoint in the Practice 1 API, including happy paths and invalid requests. Make the suite run inside the API Docker image with `docker compose run api pytest`. Add pytest-cov and configure a minimum of 70% coverage. Include tests for helper/service failure paths, and document one AI-generated test that was incorrect and the correction made to it.
+
+## Exercise 7 implementation and manual fixes
+
+- Added `pytest-cov` and `pytest.ini` so the requested Docker command automatically runs coverage for `app` and `services`, prints a terminal report, and fails if total coverage is below 70%.
+- Updated the API image to copy the tests and pytest configuration into the container. `docker compose run --rm api pytest` is the intended verification command.
+- Expanded endpoint tests for success, validation errors, invalid uploads, codec support errors, and FFmpeg-service failures; added service tests for image helpers, DWT/JPEG validation, and FFmpeg HTTP-client success/error cleanup paths.
+- **AI-generated test that was wrong:** the first draft expected each codec's output to have exactly `target_size_bytes`. That is not guaranteed because encoder quality/compression settings produce discrete file sizes. Fixed the test to check the returned actual size is positive and that both metric fields are valid, while the implementation selects the closest available size and reports it explicitly.
+- The new Docker coverage suite has not yet been run in the user's environment. Run `docker compose run --rm api pytest`; save a screenshot of the passing terminal coverage summary to `practice1/screenshots/ex7_coverage.png` and record the actual coverage percentage here.
+- **Manual fixes still to record:** if you adjust a test after executing it in Docker, describe the specific test and change here. Do not claim a coverage result until it is produced by that run.
 
 ## Implementation changes
 
