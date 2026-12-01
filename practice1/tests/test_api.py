@@ -1,12 +1,14 @@
 """Tests for the Practice 1 API."""
 
+from io import BytesIO
 from pathlib import Path
 import sys
 
+import numpy as np
+import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
-# Add practice1/ so these tests work both from the repository root and from
-# inside practice1/ (as the exercise instructions require).
 PRACTICE1_ROOT = Path(__file__).resolve().parents[1]
 if str(PRACTICE1_ROOT) not in sys.path:
     sys.path.insert(0, str(PRACTICE1_ROOT))
@@ -16,7 +18,55 @@ from app.main import app
 client = TestClient(app)
 
 
+def _png_upload() -> tuple[str, bytes, str]:
+    pixels = np.zeros((16, 20, 3), dtype=np.uint8)
+    pixels[:, :10] = (240, 30, 20)
+    pixels[:, 10:] = (10, 50, 230)
+    buffer = BytesIO()
+    Image.fromarray(pixels, mode="RGB").save(buffer, format="PNG")
+    return "sample.png", buffer.getvalue(), "image/png"
+
+
 def test_health_returns_ok_status() -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_rgb_to_yuv_returns_json() -> None:
+    response = client.post("/color/rgb-to-yuv", json={"r": 12, "g": 200, "b": 89})
+    assert response.status_code == 200
+    assert set(response.json()) == {"y", "u", "v"}
+    assert response.json()["y"] == pytest.approx(131.134)
+
+
+def test_resize_returns_requested_png_dimensions() -> None:
+    response = client.post("/image/resize", data={"width": "10", "height": "8"}, files={"file": _png_upload()})
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    with Image.open(BytesIO(response.content)) as result:
+        assert result.size == (10, 8)
+
+
+@pytest.mark.parametrize("mode", ["4:4:4", "4:2:2", "4:2:0"])
+def test_chroma_returns_png(mode: str) -> None:
+    response = client.post("/image/chroma", data={"subsampling": mode}, files={"file": _png_upload()})
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    with Image.open(BytesIO(response.content)) as result:
+        assert result.size == (20, 16)
+
+
+def test_jpeg_encode_returns_size_and_psnr() -> None:
+    response = client.post("/jpeg/encode?quality=50", files={"file": _png_upload()})
+    assert response.status_code == 200
+    result = response.json()
+    assert result["format"] == "mini-jpeg"
+    assert result["quality"] == 50
+    assert result["size_bytes"] > 0
+    assert result["psnr_db"] > 0
+
+
+def test_invalid_image_is_rejected() -> None:
+    response = client.post("/image/resize", data={"width": "10", "height": "8"}, files={"file": ("bad.png", b"not an image", "image/png")})
+    assert response.status_code == 400

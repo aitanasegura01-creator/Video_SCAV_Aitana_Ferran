@@ -3,5 +3,7 @@ uvicorn[standard]>=0.27,<1.0
 numpy
 scipy
 PyWavelets
+Pillow>=10.0
+python-multipart>=0.0.9
 pytest
 httpx

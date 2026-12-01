@@ -1,43 +1,57 @@
 # Practice 1 — Ten exercises
 
-Exercise 3 reorganizes the S1 Python implementation and API into importable modules. The original notebook stays in `../first_seminar/` as the historical lab record; the S1 tests run against the extracted service classes.
+Exercise 3 reorganizes the S1 Python implementation and API into importable modules. Exercise 4 exposes the color and image-processing operations through four interactive FastAPI endpoints.
 
 ## Structure
 
 ```text
 practice1/
 ├── app/
-│   └── main.py                 # FastAPI app and /health route
+│   └── main.py
 ├── services/
-│   ├── color.py                # RGB/YUV conversion and zigzag scan
-│   ├── jpeg.py                 # DCT, quantization, RLE, PSNR helpers
-│   └── dwt.py                  # Haar wavelet transform
+│   ├── color.py
+│   ├── image_processing.py
+│   ├── mini_jpeg.py
+│   ├── jpeg.py
+│   └── dwt.py
 ├── tests/
 │   ├── test_api.py
 │   └── test_s1.py
+├── screenshots/
 ├── exercise_01_fastapi/
 ├── exercise_02_ffmpeg/
 ├── Dockerfile
 └── requirements.txt
 ```
 
-## Run the tests
-
-From the repository root:
+## Run
 
 ```bash
 python -m pip install -r practice1/requirements.txt
-python -m pytest practice1/tests -v
+cd practice1
+python -m uvicorn app.main:app --reload
 ```
 
-The legacy S1 tests can also be run from the root using `python -m pytest first_seminar/test_first_seminar.py -v`; `first_seminar/first_seminar.py` is a compatibility export to the new service modules.
+Open <http://127.0.0.1:8000/docs>.
 
-## Exercises
+## Exercise 4 endpoints
 
-1. [Exercise 1 — FastAPI + Docker](exercise_01_fastapi/README.md): API with `GET /health` and interactive `/docs`.
-2. [Exercise 2 — FFmpeg in its own container](exercise_02_ffmpeg/README.md): dedicated FFmpeg container and version check.
-3. **Exercise 3 — Migrate S1**: clean `app/`, `services/`, and `tests/` structure with S1 regression tests.
+- `POST /color/rgb-to-yuv` — JSON body; returns `y`, `u`, `v`.
+- `POST /image/resize` — PNG/JPEG upload and width/height form fields; returns PNG.
+- `POST /image/chroma` — PNG/JPEG upload and `4:4:4`, `4:2:2`, or `4:2:0`; returns PNG.
+- `POST /jpeg/encode` — PNG/JPEG upload and quality query parameter; returns `size_bytes` and `psnr_db`.
+
+## Tests
+
+```bash
+python -m pytest practice1/tests first_seminar/test_first_seminar.py -v
+```
 
 ## Screenshots
 
-For now, keep manually captured screenshots in [`screenshots/`](screenshots/). Do not commit large image or video files.
+Save one screenshot for each working endpoint in `practice1/screenshots/`:
+
+- `exercise4_rgb_to_yuv.png`
+- `exercise4_image_resize.png`
+- `exercise4_image_chroma.png`
+- `exercise4_jpeg_encode.png`
