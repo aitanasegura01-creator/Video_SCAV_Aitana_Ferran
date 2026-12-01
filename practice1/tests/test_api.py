@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -39,7 +40,7 @@ def test_rgb_to_yuv_returns_json() -> None:
     response = client.post("/color/rgb-to-yuv", json={"r": 12, "g": 200, "b": 89})
     assert response.status_code == 200
     assert set(response.json()) == {"y", "u", "v"}
-    assert response.json()["y"] == pytest.approx(132.758)
+    assert response.json()["y"] == pytest.approx(131.134)
 
 
 def test_resize_returns_requested_png_dimensions() -> None:
