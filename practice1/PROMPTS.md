@@ -38,11 +38,11 @@
 ## Exercise 7 implementation and manual fixes
 
 - Added `pytest-cov` and `pytest.ini` so the requested Docker command automatically runs coverage for `app` and `services`, prints a terminal report, and fails if total coverage is below 70%.
-- Updated the API image to copy the tests and pytest configuration into the container. `docker compose run --rm api pytest` is the intended verification command.
+- Updated the API image to copy the tests and pytest configuration into the container. `docker compose run --rm api pytest` is the verification command.
 - Expanded endpoint tests for success, validation errors, invalid uploads, codec support errors, and FFmpeg-service failures; added service tests for image helpers, DWT/JPEG validation, and FFmpeg HTTP-client success/error cleanup paths.
-- **AI-generated test that was wrong:** the first draft expected each codec's output to have exactly `target_size_bytes`. That is not guaranteed because encoder quality/compression settings produce discrete file sizes. Fixed the test to check the returned actual size is positive and that both metric fields are valid, while the implementation selects the closest available size and reports it explicitly.
-- The new Docker coverage suite has not yet been run in the user's environment. Run `docker compose run --rm api pytest`; save a screenshot of the passing terminal coverage summary to `practice1/screenshots/ex7_coverage.png` and record the actual coverage percentage here.
-- **Manual fixes still to record:** if you adjust a test after executing it in Docker, describe the specific test and change here. Do not claim a coverage result until it is produced by that run.
+- **AI-generated test that was wrong:** the FFmpeg-client mocks represented `response.headers` as a normal dictionary. The production client calls `response.headers.get_content_type()`, so the test raised `AttributeError` before checking the intended behavior.
+- **Manual fix:** replaced the mock dictionaries with `email.message.Message` objects and assigned their `Content-Type` headers. This provides the same interface used by `urllib` responses while preserving the original assertions.
+- Docker verification completed: **36 passed**, **96.19% total coverage**, exceeding the required 70%. One Starlette deprecation warning appeared, but no tests failed.
 
 ## Implementation changes
 
@@ -51,12 +51,12 @@
 - Added `practice1/services/mini_jpeg.py` for the educational DCT/quantization/RLE mini-JPEG pipeline.
 - Exposed RGB conversion through the existing `ColorTranslator` service.
 - Added API tests for JSON, image uploads, resize dimensions, all three chroma modes, mini-JPEG metrics, and invalid uploads.
-- Added `Pillow` and `python-multipart` to `practice1/requirements.txt`.
+- Added `Pillow`, `scikit-image`, `pytest-cov`, and `python-multipart` to `practice1/requirements.txt`.
 
 ## Manual changes
 
 - Verified and installed the project dependencies locally.
 - Captured `/docs` screenshots for `/color/rgb-to-yuv`, `/image/resize`, `/image/chroma`, and `/jpeg/encode`.
 - Saved the screenshots in `practice1/screenshots/` and linked them in `practice1/README.md`.
-- Kept the S1 classes and original compatibility tests separate from the new Exercise 4 API code.
+- Kept the S1 classes and original compatibility tests separate from the new API code.
 - The existing `ex4_color.png.png` filename retains a duplicate `.png` extension; it can be renamed to `ex4_color.png` and the README link updated in a future cleanup.
