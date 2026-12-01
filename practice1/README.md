@@ -167,29 +167,7 @@ The mocks were corrected to use `email.message.Message`, assign `Content-Type`, 
 
 Docker verification: **36 tests passed** and **96.19% total coverage**.
 
-![pytest and coverage output in Docker](screenshots/ex7_coverage.png)
-
-## Exercise 4 API screenshots
-
-### RGB to YUV
-
-![RGB to YUV Swagger endpoint](screenshots/ex4_color.png.png)
-
-### Resize
-
-![Resize Swagger endpoint](screenshots/ex4_resize.png)
-
-### Chroma subsampling
-
-![Chroma Swagger endpoint](screenshots/ex4_chroma.png)
-
-### Mini-JPEG
-
-![Mini-JPEG Swagger endpoint](screenshots/ex4_jpeg.png)
-
-## Exercise 6 — JPEG versus JPEG 2000
-
-![Battle Swagger endpoint](screenshots/ex6_battle.png)
+The Exercise 7 Docker coverage screenshot is stored at [`screenshots/ex7_coverage.png`](screenshots/ex7_coverage.png). The Exercise 4 and Exercise 6 Swagger screenshots are stored in [`screenshots/`](screenshots/).
 
 ## Run the test suite and coverage in Docker
 
