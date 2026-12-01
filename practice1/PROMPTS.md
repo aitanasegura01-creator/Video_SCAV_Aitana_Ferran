@@ -44,6 +44,17 @@
 - **Manual fix:** replaced the mock dictionaries with `email.message.Message` objects and assigned their `Content-Type` headers. This provides the same interface used by `urllib` responses while preserving the original assertions.
 - Docker verification completed: **36 passed**, **96.19% total coverage**, exceeding the required 70%. One Starlette deprecation warning appeared, but no tests failed.
 
+## Exercise 8 prompt
+
+> Inspect the actual Practice 1 source code and generate a Mermaid architecture diagram for the README. Check every diagram connection against the FastAPI routes, service imports, Docker Compose file, FFmpeg HTTP bridge, shared volume, and codec battle implementation. Create a beginner-friendly README explaining what the project does, prerequisites, setup/run commands, every endpoint with a curl example, tests/coverage, and project layout. Correct any diagram details that do not match the implementation.
+
+## Exercise 8 architecture review and manual corrections
+
+- Checked the diagram against `app/main.py`, the `services/` modules, `docker-compose.yml`, `services/ffmpeg_client.py`, and `exercise_02_ffmpeg/server.py`.
+- The diagram shows that only `/ffmpeg/resize` crosses to the FFmpeg service; its input/output file bytes use the named shared volume while job metadata travels over HTTP. The other image routes and `/battle` run in the API container.
+- Clarified in the README that `/jpeg/encode` is an educational mini-JPEG stream, and that `/battle` returns the closest attainable target size rather than promising an exact byte match. JPEG 2000 availability depends on the Pillow build.
+- README command examples use paths relative to `practice1/` and include curl examples for every current API route.
+
 ## Implementation changes
 
 - Kept the FastAPI application in `practice1/app/main.py`.
