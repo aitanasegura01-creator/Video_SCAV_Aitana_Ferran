@@ -1,30 +1,24 @@
 # Exercise 2 — FFmpeg in its own container
 
-This exercise creates a dedicated container whose only main purpose is running the FFmpeg command-line program. It uses Debian's FFmpeg package, so no application server or extra programming runtime is included.
+This Dockerfile builds a dedicated image whose entrypoint is the FFmpeg CLI. The separate `Dockerfile.service` is used by Compose for the HTTP bridge that Exercise 5 needs; it does not change the standalone Exercise 2 image.
 
-## Build and run
+## Build and verify
 
-Run these commands from the repository root:
+From the repository root:
 
 ```bash
-docker build -t practice1-ffmpeg ./practice1/exercise_02_ffmpeg
+docker build -t practice1-ffmpeg -f practice1/exercise_02_ffmpeg/Dockerfile practice1/exercise_02_ffmpeg
 docker run --rm practice1-ffmpeg -version
 ```
 
-The image has `ffmpeg` as its entrypoint. The `-version` argument is passed directly to FFmpeg. The default command is also `-version`, so `docker run --rm practice1-ffmpeg` prints the same version information.
-
-## Verified output
-
-Capture the complete output, rather than only the first version line:
+The Dockerfile defaults to `ffmpeg -version`, and arguments after the image name are passed directly to FFmpeg. To save the complete output as evidence:
 
 ```bash
-docker run --rm practice1-ffmpeg -version 2>&1 | tee ffmpeg-version.txt
+docker run --rm practice1-ffmpeg -version 2>&1 | tee practice1/exercise_02_ffmpeg/ffmpeg-version.txt
 ```
 
-The output in `ffmpeg-version.txt` is environment-specific because the FFmpeg version and build configuration may vary depending on the base image and Debian package available when the image is built.
+The exact version and build configuration depend on the Debian package available at build time. Record the output produced by your own Docker build rather than relying on a version string copied from another environment.
 
-For this image, the version line has been verified as:
+## Compose service
 
-```text
-ffmpeg version 5.1.9
-```
+Exercise 5 builds the companion HTTP bridge with `Dockerfile.service`. That service accepts bounded resize metadata from the API, reads and writes image files in the Compose shared volume, and invokes FFmpeg. It is intentionally a different image role from the standalone CLI container above.

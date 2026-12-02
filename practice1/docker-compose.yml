@@ -18,7 +18,7 @@ services:
   ffmpeg:
     build:
       context: ./exercise_02_ffmpeg
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.service
     init: true
     volumes:
       - practice1_shared:/shared

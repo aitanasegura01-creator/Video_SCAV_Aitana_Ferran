@@ -8,14 +8,12 @@ From `practice1/` run:
 docker compose up --build
 ```
 
-The API is available at <http://localhost:8000/docs>. Exercise 5's `POST /ffmpeg/resize` accepts an image plus `width` and `height` as multipart form fields and returns a PNG. The API validates the upload and dimensions before asking the FFmpeg service to resize it.
+The API is available at <http://localhost:8000/docs>. Exercise 5's `POST /ffmpeg/resize` accepts an image plus `width` and `height` multipart fields and returns a PNG. The API validates the upload, writes a generated safe filename into the named volume `practice1_shared`, and sends only bounded job metadata to the private FFmpeg bridge over the Compose network.
 
-To stop the services, press `Ctrl+C`, then run `docker compose down` from this directory.
+To stop the services, press `Ctrl+C`, then run `docker compose down` from `practice1/`.
 
-## Communication design justification
+## Communication design
 
-For the communication design between the API and the FFmpeg container, we have employed a hybrid architecture: a shared Docker volume (`shared_media`) for file exchange, combined with a lightweight HTTP request to notify the system of an event.
-The primary reason for this is efficiency; transferring large video files or images via HTTP requests between containers consumes significant bandwidth and memory.
-By using a shared volume, both containers gain direct access to the same file system, making read and write operations instantaneous.
-Meanwhile, we use an HTTP request (POST `/process`) solely to transmit metadata, such as the file name.
-We opted against more complex alternatives—such as using message queues or executing commands directly from the API via `docker exec`—because the latter would require exposing the Docker socket, which poses a security risk. Therefore, this combination offers us a decoupled, safe and highly efficient system.
+The API and FFmpeg service exchange the image bytes through the Compose named volume `practice1_shared`; a small HTTP request on the private Compose network carries the generated filenames and resize dimensions. This avoids sending image bytes through the metadata endpoint and keeps the FFmpeg bridge unpublished to the host. The volume is shared only by these two services, and generated filenames are validated by the bridge before they are used. This is the implementation rationale; the assignment asks for the final justification paragraph to be written in the student's own words, so rewrite this explanation personally before submission.
+
+The Compose FFmpeg service uses `Dockerfile.service`. The standalone FFmpeg CLI container for Exercise 2 uses `Dockerfile` and can be verified independently using the commands in `exercise_02_ffmpeg/README.md`.
