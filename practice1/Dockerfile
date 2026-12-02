@@ -14,5 +14,12 @@ COPY services/ ./services/
 COPY tests/ ./tests/
 COPY pytest.ini .
 
+# Use the same unprivileged UID/GID as the FFmpeg service so both can access
+# files in the Compose shared volume.
+RUN groupadd --gid 10001 appuser \
+    && useradd --uid 10001 --gid appuser --create-home appuser \
+    && chown -R appuser:appuser /app
+USER 10001:10001
+
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

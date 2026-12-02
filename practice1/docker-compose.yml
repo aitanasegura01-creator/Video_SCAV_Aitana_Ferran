@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    init: true
     ports:
       - "8000:8000"
     environment:
@@ -18,6 +19,7 @@ services:
     build:
       context: ./exercise_02_ffmpeg
       dockerfile: Dockerfile
+    init: true
     volumes:
       - practice1_shared:/shared
     healthcheck:

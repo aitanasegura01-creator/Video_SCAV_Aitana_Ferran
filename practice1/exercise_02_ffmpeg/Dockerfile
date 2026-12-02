@@ -7,7 +7,14 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY server.py /app/server.py
-RUN mkdir -p /shared
+
+# Match the API container UID/GID and grant access to the shared media directory.
+RUN groupadd --gid 10001 ffmpeguser \
+    && useradd --uid 10001 --gid ffmpeguser --create-home ffmpeguser \
+    && mkdir -p /shared \
+    && chown -R ffmpeguser:ffmpeguser /app /shared
 VOLUME ["/shared"]
+USER 10001:10001
+
 EXPOSE 8081
 CMD ["python3", "/app/server.py"]
