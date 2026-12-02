@@ -1,8 +1,11 @@
 """Tests for the Practice 1 API."""
 
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
+import struct
 import sys
+import zlib
 
 import numpy as np
 import pytest
@@ -13,7 +16,8 @@ PRACTICE1_ROOT = Path(__file__).resolve().parents[1]
 if str(PRACTICE1_ROOT) not in sys.path:
     sys.path.insert(0, str(PRACTICE1_ROOT))
 
-from app.main import app
+from app.main import MAX_UPLOAD_BYTES, app
+from services.image_processing import ImageProcessingError, load_image
 
 client = TestClient(app)
 
@@ -25,6 +29,15 @@ def _png_upload(width: int = 20, height: int = 16) -> tuple[str, bytes, str]:
     buffer = BytesIO()
     Image.fromarray(pixels, mode="RGB").save(buffer, format="PNG")
     return "sample.png", buffer.getvalue(), "image/png"
+
+
+def _oversized_png_header(width: int, height: int) -> bytes:
+    """A PNG header with large dimensions; no pixel data is needed to test the guard."""
+    payload = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    chunk_type = b"IHDR"
+    chunk = struct.pack(">I", len(payload)) + chunk_type + payload
+    chunk += struct.pack(">I", zlib.crc32(chunk_type + payload) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + chunk
 
 
 def test_health_returns_ok_status() -> None:
@@ -90,6 +103,38 @@ def test_jpeg_encode_rejects_invalid_quality() -> None:
 def test_invalid_image_is_rejected_by_resize() -> None:
     response = client.post("/image/resize", data={"width": "10", "height": "8"}, files={"file": ("bad.png", b"not an image", "image/png")})
     assert response.status_code == 400
+
+
+def test_upload_over_10_mib_is_rejected() -> None:
+    data = b"x" * (MAX_UPLOAD_BYTES + 1)
+    response = client.post(
+        "/image/resize",
+        data={"width": "10", "height": "8"},
+        files={"file": ("large.png", data, "image/png")},
+    )
+    assert response.status_code == 413
+
+
+def test_image_with_excessive_pixel_dimensions_is_rejected_before_decode() -> None:
+    with pytest.raises(ImageProcessingError, match="pixel limit"):
+        load_image(_oversized_png_header(4097, 4097))
+
+
+def test_traversal_filename_is_not_used_as_a_server_path() -> None:
+    # The API treats the supplied filename as multipart metadata, not a path.
+    response = client.post(
+        "/image/resize",
+        data={"width": "10", "height": "8"},
+        files={"file": ("../../etc/passwd", _png_upload()[1], "image/png")},
+    )
+    assert response.status_code == 200
+
+
+def test_one_hundred_parallel_health_requests_complete() -> None:
+    # Local in-process regression probe only; not a production load benchmark.
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        responses = list(pool.map(lambda _: client.get("/health"), range(100)))
+    assert all(response.status_code == 200 for response in responses)
 
 
 def test_ffmpeg_resize_route_calls_container_client(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -13,11 +13,20 @@ class ImageProcessingError(ValueError):
     """Raised when uploaded bytes are not a supported, valid image."""
 
 
+# Bound decoded memory use as well as compressed upload size. 4096x4096 RGB
+# pixels are ~48 MiB before temporary processing buffers.
+MAX_IMAGE_PIXELS = 16_777_216
+
+
 def load_image(content: bytes) -> np.ndarray:
     try:
         with Image.open(BytesIO(content)) as image:
             if image.format not in {"PNG", "JPEG"}:
                 raise ImageProcessingError("Only PNG and JPEG images are supported")
+            if image.width * image.height > MAX_IMAGE_PIXELS:
+                raise ImageProcessingError(
+                    f"Image dimensions exceed the {MAX_IMAGE_PIXELS:,}-pixel limit"
+                )
             image.load()
             return np.asarray(image.convert("RGB"), dtype=np.uint8)
     except (UnidentifiedImageError, OSError) as exc:
