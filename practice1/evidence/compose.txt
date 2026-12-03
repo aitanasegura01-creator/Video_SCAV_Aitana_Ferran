@@ -1,0 +1,4 @@
+ffmpeg/resize: HTTP 200, 31162 bytes
+NAME                 IMAGE                                                                     COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+practice1-api-1      practice1-api                                                             "uvicorn app.main:ap…"   api       4 seconds ago    Up 3 seconds              0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+practice1-ffmpeg-1   sha256:21b1bcb66fae4fab958a40026cd99ee1593a5fb95f0a9ab21d8d6767b9ace3a0   "python3 /app/server…"   ffmpeg    40 seconds ago   Up 37 seconds (healthy)   8081/tcp

@@ -1,0 +1,53 @@
+ Volume practice1_practice1_shared Creating 
+ Volume practice1_practice1_shared Creating 
+ Network practice1_default Creating 
+ Network practice1_default Creating 
+ Volume practice1_practice1_shared Created 
+ Volume practice1_practice1_shared Created 
+ Network practice1_default Created 
+ Network practice1_default Created 
+ Container practice1-ffmpeg-1 Creating 
+ Container practice1-ffmpeg-1 Created 
+ Container practice1-ffmpeg-1 Starting 
+ Container practice1-ffmpeg-1 Started 
+ Container practice1-ffmpeg-1 Waiting 
+ Container practice1-ffmpeg-1 Healthy 
+ Container practice1-api-run-f1c30fb03b7c Creating 
+ Container practice1-api-run-f1c30fb03b7c Created 
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /app
+configfile: pytest.ini
+testpaths: tests
+plugins: cov-6.3.0, anyio-4.16.0
+collected 47 items
+
+tests/test_api.py ...........................                            [ 57%]
+tests/test_s1.py ..........                                              [ 78%]
+tests/test_services.py ..........                                        [100%]
+
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /usr/local/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.16-final-0 _______________
+
+Name                           Stmts   Miss  Cover   Missing
+------------------------------------------------------------
+app/__init__.py                    0      0   100%
+app/main.py                      106      2    98%   198-199
+services/__init__.py               6      0   100%
+services/codec_battle.py          87      4    95%   61, 74, 133, 162
+services/color.py                 25      1    96%   34
+services/dwt.py                   14      0   100%
+services/ffmpeg_client.py         30      1    97%   52
+services/image_processing.py      43      0   100%
+services/jpeg.py                  58      2    97%   41, 57
+services/mini_jpeg.py             47      0   100%
+------------------------------------------------------------
+TOTAL                            416     10    98%
+Required test coverage of 70% reached. Total coverage: 97.60%
+======================== 47 passed, 1 warning in 3.98s =========================
