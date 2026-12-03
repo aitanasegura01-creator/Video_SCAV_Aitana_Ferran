@@ -84,7 +84,7 @@ See [`exercise_02_ffmpeg/PROMPTS.md`](exercise_02_ffmpeg/PROMPTS.md).
 
 ## Exercise 9 prompt
 
-_Written on 3 December 2026, after the implementation; not run._
+_Run on 3 December 2026, after the implementation and fixes._
 
 > Review the attached Dockerfiles, docker-compose.yml, .dockerignore and requirements.txt. Look at image size, running as root, layer caching, secrets, reliability and reproducibility. For each suggestion, explain the problem, the proposed change, its benefit and its risk. Only comment on what is in these files, and do not invent measurements. The tests must keep running with "docker compose run api pytest".
 
@@ -92,7 +92,7 @@ Decisions are in [`AI_REVIEW.md`](AI_REVIEW.md).
 
 ## Exercise 10 prompt
 
-_Written on 3 December 2026, after the implementation; not run._
+_Run on 3 December 2026, after the implementation and fixes._
 
 > This is my own API, running locally with Docker Compose. Act as a security tester and find ways to break it: huge files, huge image dimensions, corrupt images, "../../etc/passwd" as a file name, invalid parameters, 100 requests at once and slow CPU-bound requests. For each attack, say which code it targets, how to reproduce it against localhost, what result would mean it worked, and how to fix it. Do not claim an attack works unless it has been tested.
 

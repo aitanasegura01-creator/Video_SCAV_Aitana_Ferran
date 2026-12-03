@@ -24,6 +24,16 @@ Images slightly above the 16.7 MP limit (4097×4097) were already guarded in [7e
 
 A single valid image sent to `/jpeg/encode` froze the whole API: `/health` took 8.1 s to answer, because the CPU-bound encoder ran inside an `async` route. The image routes now run in the thread pool, the mini-JPEG input is limited, and `/health` answered immediately during the same attack.
 
+## Later review (3 December 2026)
+
+Additional ideas from running the Exercise 10 prompt in [`PROMPTS.md`](PROMPTS.md). They come from reading the code and **have not been tested**.
+
+| Attack idea | Target | It would work if | Possible fix |
+|---|---|---|---|
+| Large chunked upload without `Content-Length` | `limit_request_size` | The whole body is received and stored before the 413 | Count bytes while receiving, or limit in a reverse proxy |
+| Many large uploads in parallel | Multipart parsing, which runs before the job limit | Temporary disk or memory use grows without bound | Limit connections in a reverse proxy |
+| Four large `/battle` requests kept running | `job_slots` | Other image requests keep getting 503 | Lower pixel limit for `/battle` or per-client limits |
+
 ## Known limitation
 
 The `Content-Length` check does not cover chunked requests. A public deployment should also limit the body size in a reverse proxy.

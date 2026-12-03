@@ -19,6 +19,17 @@ Reviewed: `Dockerfile`, `exercise_02_ffmpeg/Dockerfile`, `exercise_02_ffmpeg/Doc
 | Bind mounts instead of the named volume | Rejected | They expose host paths and behave differently between operating systems. |
 | Read-only root filesystem | Rejected for now | Needs explicit writable paths (`/shared`, temporary upload files) and its own testing. |
 
+## Later review (3 December 2026)
+
+Result of running the Exercise 9 prompt in [`PROMPTS.md`](PROMPTS.md) on the current files.
+
+| Suggestion | Decision | Why |
+|---|---|---|
+| Pin the unversioned dependencies (`numpy`, `scipy`, `PyWavelets`, `pytest`, `httpx`) | Not applied | Improves reproducibility, but the pinned set needs a new build and test run. |
+| Add a health check and restart policy to the API service | Not applied | No other service depends on the API, and it is run by hand. |
+| Set memory and CPU limits in Compose | Not applied | Suitable limits have not been measured; a low value could kill valid image jobs. |
+| Create the user before `COPY server.py` in `Dockerfile.service` | Not applied | It would only cache a very small layer; the large FFmpeg layer is already cached. |
+
 ## Image sizes (`docker images`)
 
 Measured in Codespaces on 3 December 2026 ([output](evidence/image-sizes.txt)). "Before" is commit `6b95c2d`; "after" is commit `08e8dbf`.
