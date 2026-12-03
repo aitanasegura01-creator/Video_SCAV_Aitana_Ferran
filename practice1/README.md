@@ -173,7 +173,7 @@ curl -fS -X POST http://localhost:8000/battle \
 
 **Wrong AI test 2.** `test_image_with_excessive_pixel_dimensions_is_rejected_before_decode` built a PNG with no `IDAT` chunk. Pillow rejected it as invalid, so the expected "pixel limit" message never appeared (reproduced with Pillow 13.0.0). The fake PNG now includes an `IDAT` chunk, and a 20000×20000 case covers Pillow's `DecompressionBombError`, which the code did not catch.
 
-The screenshot [`screenshots/ex7_coverage.png`](screenshots/ex7_coverage.png) shows an **earlier version** of the suite (36 tests, 96.19% coverage). The suite changed afterwards, so run it again and update the evidence.
+Latest Docker run (commit `264fad9`): **47 tests passed, 97.60% coverage** ([output](evidence/coverage.txt)). The screenshot [`screenshots/ex7_coverage.png`](screenshots/ex7_coverage.png) is from an earlier version of the suite (36 tests).
 
 ## Evidence
 
@@ -183,7 +183,11 @@ The screenshot [`screenshots/ex7_coverage.png`](screenshots/ex7_coverage.png) sh
 | 4 | [color](screenshots/ex4_color.png), [resize](screenshots/ex4_resize.png), [chroma](screenshots/ex4_chroma.png), [mini-JPEG](screenshots/ex4_jpeg.png) |
 | 6 | [`/battle`](screenshots/ex6_battle.png) |
 | 7 | [coverage (earlier run)](screenshots/ex7_coverage.png) |
-| 2, 7, 9, 10 | generated in `evidence/` by the script below |
+| 2 | [`ffmpeg -version`](evidence/ffmpeg-version.txt) |
+| 5 | [Compose run](evidence/compose.txt) |
+| 7 | [tests and coverage](evidence/coverage.txt) |
+| 9 | [image sizes](evidence/image-sizes.txt) |
+| 10 | attacks [before](evidence/attacks_before.md) and [after](evidence/attacks_after.md) |
 
 On a machine with Docker and the full Git history (for example Codespaces), run from `practice1/`:
 

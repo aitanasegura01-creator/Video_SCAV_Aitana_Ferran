@@ -115,12 +115,12 @@ Changes made by the AI in [cb2d42d](https://github.com/aitanasegura01-creator/Vi
 | Exercise | Verification recorded |
 |---|---|
 | 1 | Screenshots of `/docs` and `/health` from Codespaces. |
-| 2 | Local `ffmpeg -version` run reported 5.1.9 before the Dockerfile changed; repeat it. |
-| 3 | After the final fixes, without Docker: 18 S1 and service tests passed; the 2 DWT tests could not run (PyWavelets missing). |
+| 2 | `docker run ... -version` in Codespaces: FFmpeg 5.1.9 (`evidence/ffmpeg-version.txt`). |
+| 3 | All S1 regression tests passed in Docker (`evidence/coverage.txt`). |
 | 4 | Swagger screenshots (the mini-JPEG one predates the zigzag and PSNR fixes). |
-| 5 | `docker compose config` accepted the file; repeat `docker compose up`. |
-| 6 | Swagger screenshot; flat-image fix checked at function level. |
-| 7 | Earlier Docker run: 36 passed, 96.19%. **Pending** for the current suite. |
+| 5 | `docker compose up` and `/ffmpeg/resize` returned HTTP 200 (`evidence/compose.txt`). |
+| 6 | Swagger screenshot; flat-image case retested over HTTP (`evidence/attacks_after.md`). |
+| 7 | Docker run: 47 passed, 97.60% coverage (`evidence/coverage.txt`). |
 | 8 | Diagram compared with the source code. |
-| 9 | **Pending** (`collect_evidence.sh`). |
-| 10 | Function-level checks only; HTTP attacks **pending**. |
+| 9 | Image sizes measured before and after (`evidence/image-sizes.txt`). |
+| 10 | HTTP attacks before and after (`evidence/`). The 11 MiB upload needs a retest after its last fix. |

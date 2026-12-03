@@ -4,24 +4,25 @@ Run the attacks only against your own local stack. They are automated in [`attac
 
 ## Attacks, results and fixes
 
-"Checked so far" only includes what was actually verified without Docker. The HTTP results must be copied from `evidence/attacks_before.md` and `evidence/attacks_after.md`.
+Run in Codespaces on 3 December 2026. "Before" is commit `d9dec85`; "after" is commit `264fad9`. Full output: [before](evidence/attacks_before.md), [after](evidence/attacks_after.md).
 
-| Attack | Checked so far | Did it work over HTTP? | Fix |
+| Attack | Before: did it work? | After | Fix |
 |---|---|---|---|
-| 20000×20000 PNG header (decompression bomb) | `load_image` let `DecompressionBombError` escape; now it returns the pixel-limit error | pending | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824) |
-| 4097×4097 image | The pixel guard rejects it | pending | [7e21912](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/7e219128ba09729168a22a03690a9caa33080062) |
-| Flat image in `/battle` | PSNR was infinite, which is not valid JSON; now 100 dB | pending | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824) |
-| Large image in `/jpeg/encode` | A 1024×1024 encode took about 5 s inside an `async` route, which blocks the event loop | pending | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824): thread pool and 4 MP limit |
-| Many concurrent image jobs | No limit in the code | pending | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824): 4 job slots, then 503 |
-| Request body over 10 MiB | The old check ran after the multipart body had been received and stored | pending | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824): `Content-Length` check |
-| Corrupt image | Covered by a test | pending | Already rejected with 400 |
-| `../../etc/passwd` as file name | The code never uses the client file name as a path | pending | No fix needed |
-| Invalid dimensions or chroma mode | Covered by tests | pending | Already rejected with 422 |
-| 100 requests at once to `/health` | Covered by an in-process test | pending | No fix needed so far |
+| 20000×20000 PNG header (decompression bomb) | **Yes**: HTTP 500 | HTTP 400, pixel limit | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824) |
+| Flat image in `/battle` | **Yes**: `psnr_db` was `null` | 100.0 dB | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824) |
+| 2048×2048 `/jpeg/encode` while calling `/health` | **Yes**: `/health` took 8.2 s | `/health` took 0.0 s (encode 10.4 s) | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824): thread pool and 4 MP limit |
+| 20 concurrent image jobs | No: 20 × 200 | 4 × 200, 16 × 503; API still healthy | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824): preventive limit of 4 jobs |
+| 11 MiB upload | No: HTTP 413 | **Regression** from the new size check: the client got `Broken pipe` | [ca9ab14](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/ca9ab14e17cb799572cd2b5d4f4430bc4b1ee996): reads and discards the body before the 413. **HTTP retest pending** |
+| Corrupt image | No: HTTP 400 | HTTP 400 | Not needed |
+| `../../etc/passwd` as file name | No: HTTP 200, name not used as a path | Same | Not needed |
+| Zero width | No: HTTP 422 | HTTP 422 | Not needed |
+| 100 requests at once to `/health` | No: 100/100 returned 200 | 100/100 | Not needed |
 
-## Best attack candidate
+Images slightly above the 16.7 MP limit (4097×4097) were already guarded in [7e21912](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/7e219128ba09729168a22a03690a9caa33080062) and are covered by a test.
 
-One large `/jpeg/encode` request could freeze the whole API, including `/health`. Confirm it with the before/after results.
+## Best attack found and fixed
+
+A single valid image sent to `/jpeg/encode` froze the whole API: `/health` took 8.2 s to answer, because the CPU-bound encoder ran inside an `async` route. The image routes now run in the thread pool, the mini-JPEG input is limited, and `/health` answered immediately during the same attack.
 
 ## Known limitation
 

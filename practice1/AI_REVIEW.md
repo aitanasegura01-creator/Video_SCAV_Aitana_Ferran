@@ -21,16 +21,17 @@ Reviewed: `Dockerfile`, `exercise_02_ffmpeg/Dockerfile`, `exercise_02_ffmpeg/Doc
 
 ## Image sizes (`docker images`)
 
-> **PENDING:** run `bash collect_evidence.sh` and copy the values from `evidence/image-sizes.txt`.
-
-"Before" is commit `6b95c2d` (previous to the changes); "after" is the current version.
+Measured in Codespaces on 3 December 2026 ([output](evidence/image-sizes.txt)). "Before" is commit `6b95c2d`; "after" is commit `264fad9`.
 
 | Image | Before | After |
 |---|---:|---:|
-| API | pending | pending |
-| FFmpeg bridge | pending | pending |
-| FFmpeg CLI | did not exist as a separate image | pending |
+| API | 664 MB | 664 MB |
+| FFmpeg bridge | 814 MB | 814 MB |
+| FFmpeg CLI | did not exist as a separate image | 763 MB |
+
+The sizes of the two services did not change at this precision. That is expected: the accepted changes target security and process handling (non-root user, `init`), and none of them removes packages. The suggestions aimed at size (Alpine, multi-stage without test dependencies) were not applied, for the reasons above.
 
 ## Verification
 
-> **PENDING:** `docker compose up --build`, `docker compose ps` and `docker compose run --rm api pytest`.
+- `docker compose up` started both services, FFmpeg reported healthy and `/ffmpeg/resize` returned HTTP 200 ([output](evidence/compose.txt)).
+- `docker compose run --rm api pytest`: 47 passed, 97.60% coverage ([output](evidence/coverage.txt)).
