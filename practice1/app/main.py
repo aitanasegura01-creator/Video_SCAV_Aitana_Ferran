@@ -41,6 +41,9 @@ app = FastAPI(
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 # Room for the multipart boundaries and the other form fields.
 MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
+# A rejected body is read and discarded up to this size, so clients that are
+# still sending can receive the 413 instead of a broken connection.
+MAX_DRAIN_BYTES = 50 * 1024 * 1024
 # The mini-JPEG loops over 8x8 blocks in Python, so its input is smaller.
 MAX_MINI_JPEG_PIXELS = 4_194_304
 # Number of image jobs processed at once; extra requests get a 503.
@@ -71,6 +74,11 @@ async def limit_request_size(request: Request, call_next):
     """Reject oversized bodies before the multipart parser stores them."""
     length = request.headers.get("content-length", "")
     if length.isdigit() and int(length) > MAX_REQUEST_BYTES:
+        received = 0
+        async for part in request.stream():
+            received += len(part)  # discarded, never stored
+            if received > MAX_DRAIN_BYTES:
+                break
         return JSONResponse(
             status_code=413,
             content={"detail": "Request exceeds the 10 MiB upload limit"},
