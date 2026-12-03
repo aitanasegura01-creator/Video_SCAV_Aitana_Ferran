@@ -77,7 +77,7 @@ flowchart LR
 
 ## Exercise 5 — Communication design justification
 
-> **PENDING:** paragraph to be written by the authors, without AI.
+We have used Docker Compose to start the two containers and allow them to work together. So that the API can communicate with the FFmpeg container, we have chosen to use a shared volume. In this way, the two containers can access the same files: the API leaves the files that have to be processed and FFmpeg accesses them to perform the necessary operations. Once the process is finished, FFmpeg saves the result in the same volume so that the API can retrieve it. We have chosen this option because it is a simple and practical solution, as it allows containers to share information without having to implement other more complex communication systems. In addition, each container maintains its own function independently.
 
 ## Limits and error codes
 
@@ -173,7 +173,9 @@ curl -fS -X POST http://localhost:8000/battle \
 
 **Wrong AI test 2.** `test_image_with_excessive_pixel_dimensions_is_rejected_before_decode` built a PNG with no `IDAT` chunk. Pillow rejected it as invalid, so the expected "pixel limit" message never appeared (reproduced with Pillow 13.0.0). The fake PNG now includes an `IDAT` chunk, and a 20000×20000 case covers Pillow's `DecompressionBombError`, which the code did not catch.
 
-Latest Docker run (commit `08e8dbf`): **47 tests passed, 97.39% coverage** ([output](evidence/coverage.txt)). The screenshot [`screenshots/ex7_coverage.png`](screenshots/ex7_coverage.png) is from an earlier version of the suite (36 tests).
+Latest Docker run (commit `08e8dbf`): **47 tests passed, 97.39% coverage** ([output](evidence/coverage.txt)).
+
+![Docker test coverage](screenshots/ex7_coverage.png)
 
 ## Evidence
 
@@ -182,7 +184,7 @@ Latest Docker run (commit `08e8dbf`): **47 tests passed, 97.39% coverage** ([out
 | 1 | [`/docs`](screenshots/ex1_docs.png), [`/health`](screenshots/ex1_health.png) |
 | 4 | [color](screenshots/ex4_color.png), [resize](screenshots/ex4_resize.png), [chroma](screenshots/ex4_chroma.png), [mini-JPEG](screenshots/ex4_jpeg.png) |
 | 6 | [`/battle`](screenshots/ex6_battle.png) |
-| 7 | [coverage (earlier run)](screenshots/ex7_coverage.png) |
+| 7 | [coverage](screenshots/ex7_coverage.png) |
 | 2 | [`ffmpeg -version`](evidence/ffmpeg-version.txt) |
 | 5 | [Compose run](evidence/compose.txt) |
 | 7 | [tests and coverage](evidence/coverage.txt) |

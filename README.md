@@ -15,7 +15,7 @@ Each deliverable is in its own folder, with its own README explaining what was d
 | Folder | Topic | Status |
 |---|---|---|
 | [first_seminar](first_seminar/) | From RGB to JPEG: color spaces, chroma subsampling, DCT, RLE and DWT | ✅ Done |
-| [practice1](practice1/) | JPEG as a service: FastAPI, Docker, FFmpeg and docker-compose | In progress |
+| [practice1](practice1/) | JPEG as a service: FastAPI, Docker, FFmpeg and docker-compose | ✅ Done |
 
 ## Repository structure
 

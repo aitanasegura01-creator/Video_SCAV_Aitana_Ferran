@@ -121,7 +121,7 @@ Changes made by the AI in [cb2d42d](https://github.com/aitanasegura01-creator/Vi
 | 1 | Screenshots of `/docs` and `/health` from Codespaces. |
 | 2 | `docker run ... -version` in Codespaces: FFmpeg 5.1.9 (`evidence/ffmpeg-version.txt`). |
 | 3 | All S1 regression tests passed in Docker (`evidence/coverage.txt`). |
-| 4 | Swagger screenshots (the mini-JPEG one predates the zigzag and PSNR fixes). |
+| 4 | Swagger screenshots (the mini-JPEG one retaken after the fixes). |
 | 5 | `docker compose up` and `/ffmpeg/resize` returned HTTP 200 (`evidence/compose.txt`). |
 | 6 | Swagger screenshot; flat-image case retested over HTTP (`evidence/attacks_after.md`). |
 | 7 | Docker run: 47 passed, 97.39% coverage (`evidence/coverage.txt`). |
