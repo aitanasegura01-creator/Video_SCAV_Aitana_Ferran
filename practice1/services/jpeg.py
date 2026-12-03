@@ -42,7 +42,7 @@ class JPEGCompressor:
         return idct(idct(values.T, norm="ortho").T, norm="ortho")
 
     def get_quantization_table(self, quality: int = 50) -> np.ndarray:
-        """Return a JPEG luminance quantization table scaled for quality 1–100."""
+        """Return the JPEG luminance table scaled for quality 1–100."""
         if not 1 <= quality <= 100:
             raise ValueError("quality must be between 1 and 100")
         scale = 5000 / quality if quality < 50 else 200 - 2 * quality
@@ -83,8 +83,10 @@ class MiniJPEGImage:
     """Image-quality metrics used to evaluate the S1 mini-JPEG pipeline."""
 
     @staticmethod
-    def calculate_psnr(original: np.ndarray, reconstructed: np.ndarray) -> float:
-        """Calculate PSNR, using 100 dB for identical images as in the S1 tests."""
+    def calculate_psnr(
+        original: np.ndarray, reconstructed: np.ndarray
+    ) -> float:
+        """Calculate 8-bit PSNR; identical images give 100 dB, as in S1."""
         original_array = np.asarray(original, dtype=float)
         reconstructed_array = np.asarray(reconstructed, dtype=float)
         if original_array.shape != reconstructed_array.shape:
@@ -92,7 +94,4 @@ class MiniJPEGImage:
         mse = float(np.mean((original_array - reconstructed_array) ** 2))
         if mse == 0:
             return 100.0
-        peak = float(np.max(original_array))
-        if peak <= 0:
-            peak = 255.0
-        return 20.0 * math.log10(peak / math.sqrt(mse))
+        return 20.0 * math.log10(255.0 / math.sqrt(mse))

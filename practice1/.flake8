@@ -1,0 +1,3 @@
+[flake8]
+# E203 conflicts with the PEP 8 slice spacing used by formatters.
+extend-ignore = E203

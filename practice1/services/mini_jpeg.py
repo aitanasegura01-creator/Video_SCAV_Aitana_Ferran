@@ -14,19 +14,23 @@ from .jpeg import JPEGCompressor, MiniJPEGImage
 
 @dataclass(frozen=True)
 class MiniJPEGResult:
+    """Compressed size and reconstruction quality."""
+
     size_bytes: int
     psnr_db: float
 
 
 class MiniJPEGEncoder:
-    """Encode RGB images using 8x8 DCT, quantization, zigzag, and run-length coding."""
+    """Encode RGB images with 8x8 DCT, quantization, zigzag and RLE."""
 
     def __init__(self) -> None:
+        """Create the S1 helpers used by the pipeline."""
         self.compressor = JPEGCompressor()
         self.image_metrics = MiniJPEGImage()
         self.color = ColorTranslator()
 
     def encode(self, image: np.ndarray, quality: int = 50) -> MiniJPEGResult:
+        """Encode and reconstruct an RGB image; report size and PSNR."""
         source = np.asarray(image, dtype=np.uint8)
         if source.ndim != 3 or source.shape[2] != 3 or not source.size:
             raise ValueError("mini-JPEG input must be a non-empty RGB image")
@@ -41,19 +45,27 @@ class MiniJPEGEncoder:
             plane = source[:, :, channel].astype(float) - 128.0
             padded_height = ((height + 7) // 8) * 8
             padded_width = ((width + 7) // 8) * 8
-            padded = np.pad(plane, ((0, padded_height - height), (0, padded_width - width)), mode="edge")
+            padded = np.pad(
+                plane,
+                ((0, padded_height - height), (0, padded_width - width)),
+                mode="edge",
+            )
             restored = np.zeros_like(padded)
             for row in range(0, padded_height, 8):
                 for column in range(0, padded_width, 8):
                     block = padded[row : row + 8, column : column + 8]
-                    coefficients = np.rint(self.compressor.apply_dct(block) / table).astype(np.int32)
+                    coefficients = np.rint(
+                        self.compressor.apply_dct(block) / table
+                    ).astype(np.int32)
                     quantized_order = self.color.zigzag(coefficients.tolist())
                     runs = self.compressor.rle_encode(quantized_order)
                     payload.extend(struct.pack("!H", len(runs)))
                     for value, run_length in runs:
                         payload.extend(struct.pack("!hH", value, run_length))
                     dequantized = coefficients * table
-                    restored[row : row + 8, column : column + 8] = self.compressor.apply_idct(dequantized)
+                    restored[row : row + 8, column : column + 8] = (
+                        self.compressor.apply_idct(dequantized)
+                    )
             reconstructed[:, :, channel] = np.clip(
                 np.rint(restored[:height, :width] + 128.0), 0, 255
             ).astype(np.uint8)

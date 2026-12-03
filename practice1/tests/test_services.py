@@ -4,20 +4,20 @@ from email.message import Message
 from io import BytesIO
 import json
 from pathlib import Path
-import sys
 import urllib.error
 
 import numpy as np
 import pytest
 from PIL import Image
 
-PRACTICE1_ROOT = Path(__file__).resolve().parents[1]
-if str(PRACTICE1_ROOT) not in sys.path:
-    sys.path.insert(0, str(PRACTICE1_ROOT))
-
 from services.dwt import DWTProcessor
 from services.ffmpeg_client import FFmpegServiceError, resize_with_ffmpeg
-from services.image_processing import ImageProcessingError, load_image, resize_image, subsample_chroma
+from services.image_processing import (
+    ImageProcessingError,
+    load_image,
+    resize_image,
+    subsample_chroma,
+)
 from services.jpeg import JPEGCompressor, MiniJPEGImage
 from services.mini_jpeg import MiniJPEGEncoder
 
@@ -44,7 +44,8 @@ def test_resize_image_rejects_zero_dimensions() -> None:
 
 def test_subsample_chroma_rejects_unknown_mode() -> None:
     with pytest.raises(ValueError, match="subsampling"):
-        subsample_chroma(np.zeros((4, 4, 3), dtype=np.uint8), "4:1:1")  # type: ignore[arg-type]
+        image = np.zeros((4, 4, 3), dtype=np.uint8)
+        subsample_chroma(image, "4:1:1")  # type: ignore[arg-type]
 
 
 def test_dwt_rejects_non_grayscale_input() -> None:
@@ -121,9 +122,13 @@ def test_ffmpeg_client_converts_http_errors_to_service_error(
     monkeypatch.setenv("PRACTICE1_SHARED_DIR", str(tmp_path))
 
     def failed_urlopen(*args: object, **kwargs: object) -> None:
-        raise urllib.error.HTTPError("http://ffmpeg/resize", 422, "bad", {}, BytesIO(b"invalid input"))
+        raise urllib.error.HTTPError(
+            "http://ffmpeg/resize", 422, "bad", {}, BytesIO(b"invalid input")
+        )
 
-    monkeypatch.setattr(client_module.urllib.request, "urlopen", failed_urlopen)
+    monkeypatch.setattr(
+        client_module.urllib.request, "urlopen", failed_urlopen
+    )
     with pytest.raises(FFmpegServiceError, match="422"):
         resize_with_ffmpeg(_png_bytes(), 12, 9)
     assert list(tmp_path.iterdir()) == []
@@ -149,6 +154,8 @@ def test_ffmpeg_client_rejects_unexpected_content_type(
         def read(self) -> bytes:
             return b"error"
 
-    monkeypatch.setattr(client_module.urllib.request, "urlopen", lambda *a, **k: TextResponse())
+    monkeypatch.setattr(
+        client_module.urllib.request, "urlopen", lambda *a, **k: TextResponse()
+    )
     with pytest.raises(FFmpegServiceError, match="content type"):
         resize_with_ffmpeg(_png_bytes(), 12, 9)

@@ -12,12 +12,15 @@ from skimage.metrics import structural_similarity
 
 @dataclass(frozen=True)
 class CodecResult:
+    """Size, quality metrics and encoder setting of one codec."""
+
     size_bytes: int
     psnr_db: float
     ssim: float
     quality_parameter: int
 
     def as_dict(self) -> dict[str, int | float]:
+        """Return the result as rounded, JSON-ready values."""
         return {
             "size_bytes": self.size_bytes,
             "psnr_db": round(self.psnr_db, 4),
@@ -27,12 +30,16 @@ class CodecResult:
 
 
 def _encode_jpeg(image: Image.Image, quality: int) -> bytes:
+    """Encode as JPEG without chroma subsampling."""
     stream = BytesIO()
-    image.save(stream, format="JPEG", quality=quality, optimize=True, subsampling=0)
+    image.save(
+        stream, format="JPEG", quality=quality, optimize=True, subsampling=0
+    )
     return stream.getvalue()
 
 
 def _encode_jpeg2000(image: Image.Image, rate: int) -> bytes:
+    """Encode as lossy JPEG 2000 with a compression ratio."""
     stream = BytesIO()
     image.save(
         stream,
@@ -44,19 +51,29 @@ def _encode_jpeg2000(image: Image.Image, rate: int) -> bytes:
     return stream.getvalue()
 
 
-def _metrics(reference: np.ndarray, encoded_bytes: bytes, fmt: str) -> tuple[float, float]:
+def _metrics(
+    reference: np.ndarray, encoded_bytes: bytes, fmt: str
+) -> tuple[float, float]:
+    """Decode the bytes and return (PSNR, SSIM) against the reference."""
     with Image.open(BytesIO(encoded_bytes)) as decoded:
         reconstructed = np.asarray(decoded.convert("RGB"), dtype=np.uint8)
     if reconstructed.shape != reference.shape:
-        raise ValueError("codec reconstruction dimensions did not match the input")
+        raise ValueError(
+            "codec reconstruction dimensions did not match the input"
+        )
 
     error = reference.astype(np.float64) - reconstructed.astype(np.float64)
     mse = float(np.mean(error * error))
-    psnr = float("inf") if mse == 0 else 10.0 * np.log10((255.0 * 255.0) / mse)
+    # Identical images use 100 dB (as in S1): infinity is not valid JSON.
+    psnr = 100.0 if mse == 0 else 10.0 * np.log10((255.0 * 255.0) / mse)
     smallest_side = min(reference.shape[:2])
-    win_size = min(7, smallest_side if smallest_side % 2 else smallest_side - 1)
+    win_size = min(
+        7, smallest_side if smallest_side % 2 else smallest_side - 1
+    )
     if win_size < 3:
-        raise ValueError("image must be at least 3 pixels wide and high to calculate SSIM")
+        raise ValueError(
+            "image must be at least 3 pixels wide and high to calculate SSIM"
+        )
     ssim = float(
         structural_similarity(
             reference,
@@ -75,6 +92,7 @@ def _best_encoding(
     target_size: int,
     codec: str,
 ) -> CodecResult:
+    """Binary-search the setting whose size is closest to the target."""
     if codec == "jpeg":
         low, high = 1, 95
 
@@ -127,15 +145,25 @@ def _best_encoding(
     return CodecResult(len(payload), psnr, ssim, parameter)
 
 
-def compare_codecs(image_array: np.ndarray, target_size: int) -> dict[str, object]:
-    """Return the closest attainable JPEG and JPEG 2000 results to target bytes."""
+def compare_codecs(
+    image_array: np.ndarray, target_size: int
+) -> dict[str, object]:
+    """Return the JPEG and JPEG 2000 results closest to the target size."""
     if not features.check_codec("jpg_2000"):
-        raise RuntimeError("JPEG 2000 support is unavailable in this Pillow build")
+        raise RuntimeError(
+            "JPEG 2000 support is unavailable in this Pillow build"
+        )
     image_array = np.asarray(image_array, dtype=np.uint8)
-    if image_array.ndim != 3 or image_array.shape[2] != 3 or image_array.size == 0:
+    if (
+        image_array.ndim != 3
+        or image_array.shape[2] != 3
+        or image_array.size == 0
+    ):
         raise ValueError("input must be a non-empty RGB image")
     if min(image_array.shape[:2]) < 3:
-        raise ValueError("image must be at least 3 pixels wide and high to calculate SSIM")
+        raise ValueError(
+            "image must be at least 3 pixels wide and high to calculate SSIM"
+        )
 
     reference = np.ascontiguousarray(image_array)
     image = Image.fromarray(reference, mode="RGB")
