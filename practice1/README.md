@@ -173,7 +173,7 @@ curl -fS -X POST http://localhost:8000/battle \
 
 **Wrong AI test 2.** `test_image_with_excessive_pixel_dimensions_is_rejected_before_decode` built a PNG with no `IDAT` chunk. Pillow rejected it as invalid, so the expected "pixel limit" message never appeared (reproduced with Pillow 13.0.0). The fake PNG now includes an `IDAT` chunk, and a 20000×20000 case covers Pillow's `DecompressionBombError`, which the code did not catch.
 
-Latest Docker run (commit `264fad9`): **47 tests passed, 97.60% coverage** ([output](evidence/coverage.txt)). The screenshot [`screenshots/ex7_coverage.png`](screenshots/ex7_coverage.png) is from an earlier version of the suite (36 tests).
+Latest Docker run (commit `08e8dbf`): **47 tests passed, 97.39% coverage** ([output](evidence/coverage.txt)). The screenshot [`screenshots/ex7_coverage.png`](screenshots/ex7_coverage.png) is from an earlier version of the suite (36 tests).
 
 ## Evidence
 

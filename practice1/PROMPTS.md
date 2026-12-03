@@ -120,7 +120,7 @@ Changes made by the AI in [cb2d42d](https://github.com/aitanasegura01-creator/Vi
 | 4 | Swagger screenshots (the mini-JPEG one predates the zigzag and PSNR fixes). |
 | 5 | `docker compose up` and `/ffmpeg/resize` returned HTTP 200 (`evidence/compose.txt`). |
 | 6 | Swagger screenshot; flat-image case retested over HTTP (`evidence/attacks_after.md`). |
-| 7 | Docker run: 47 passed, 97.60% coverage (`evidence/coverage.txt`). |
+| 7 | Docker run: 47 passed, 97.39% coverage (`evidence/coverage.txt`). |
 | 8 | Diagram compared with the source code. |
 | 9 | Image sizes measured before and after (`evidence/image-sizes.txt`). |
-| 10 | HTTP attacks before and after (`evidence/`). The 11 MiB upload needs a retest after its last fix. |
+| 10 | HTTP attacks before and after (`evidence/`). The 11 MiB fix was retested: HTTP 413. |

@@ -4,15 +4,15 @@ Run the attacks only against your own local stack. They are automated in [`attac
 
 ## Attacks, results and fixes
 
-Run in Codespaces on 3 December 2026. "Before" is commit `d9dec85`; "after" is commit `264fad9`. Full output: [before](evidence/attacks_before.md), [after](evidence/attacks_after.md).
+Run in Codespaces on 3 December 2026. "Before" is commit `d9dec85`; "after" is commit `08e8dbf`. Full output: [before](evidence/attacks_before.md), [after](evidence/attacks_after.md).
 
 | Attack | Before: did it work? | After | Fix |
 |---|---|---|---|
 | 20000×20000 PNG header (decompression bomb) | **Yes**: HTTP 500 | HTTP 400, pixel limit | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824) |
 | Flat image in `/battle` | **Yes**: `psnr_db` was `null` | 100.0 dB | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824) |
-| 2048×2048 `/jpeg/encode` while calling `/health` | **Yes**: `/health` took 8.2 s | `/health` took 0.0 s (encode 10.4 s) | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824): thread pool and 4 MP limit |
+| 2048×2048 `/jpeg/encode` while calling `/health` | **Yes**: `/health` took 8.1 s | `/health` took 0.0 s (encode 9.9 s) | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824): thread pool and 4 MP limit |
 | 20 concurrent image jobs | No: 20 × 200 | 4 × 200, 16 × 503; API still healthy | [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824): preventive limit of 4 jobs |
-| 11 MiB upload | No: HTTP 413 | **Regression** from the new size check: the client got `Broken pipe` | [ca9ab14](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/ca9ab14e17cb799572cd2b5d4f4430bc4b1ee996): reads and discards the body before the 413. **HTTP retest pending** |
+| 11 MiB upload | No: HTTP 413 | **Regression** from the new size check: the client got `Broken pipe` | [ca9ab14](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/ca9ab14e17cb799572cd2b5d4f4430bc4b1ee996): reads and discards the body before the 413. Retested: HTTP 413 |
 | Corrupt image | No: HTTP 400 | HTTP 400 | Not needed |
 | `../../etc/passwd` as file name | No: HTTP 200, name not used as a path | Same | Not needed |
 | Zero width | No: HTTP 422 | HTTP 422 | Not needed |
@@ -22,7 +22,7 @@ Images slightly above the 16.7 MP limit (4097×4097) were already guarded in [7e
 
 ## Best attack found and fixed
 
-A single valid image sent to `/jpeg/encode` froze the whole API: `/health` took 8.2 s to answer, because the CPU-bound encoder ran inside an `async` route. The image routes now run in the thread pool, the mini-JPEG input is limited, and `/health` answered immediately during the same attack.
+A single valid image sent to `/jpeg/encode` froze the whole API: `/health` took 8.1 s to answer, because the CPU-bound encoder ran inside an `async` route. The image routes now run in the thread pool, the mini-JPEG input is limited, and `/health` answered immediately during the same attack.
 
 ## Known limitation
 

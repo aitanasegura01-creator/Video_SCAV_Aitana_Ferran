@@ -21,7 +21,7 @@ Reviewed: `Dockerfile`, `exercise_02_ffmpeg/Dockerfile`, `exercise_02_ffmpeg/Doc
 
 ## Image sizes (`docker images`)
 
-Measured in Codespaces on 3 December 2026 ([output](evidence/image-sizes.txt)). "Before" is commit `6b95c2d`; "after" is commit `264fad9`.
+Measured in Codespaces on 3 December 2026 ([output](evidence/image-sizes.txt)). "Before" is commit `6b95c2d`; "after" is commit `08e8dbf`.
 
 | Image | Before | After |
 |---|---:|---:|
@@ -34,4 +34,4 @@ The sizes of the two services did not change at this precision. That is expected
 ## Verification
 
 - `docker compose up` started both services, FFmpeg reported healthy and `/ffmpeg/resize` returned HTTP 200 ([output](evidence/compose.txt)).
-- `docker compose run --rm api pytest`: 47 passed, 97.60% coverage ([output](evidence/coverage.txt)).
+- `docker compose run --rm api pytest`: 47 passed, 97.39% coverage ([output](evidence/coverage.txt)).
