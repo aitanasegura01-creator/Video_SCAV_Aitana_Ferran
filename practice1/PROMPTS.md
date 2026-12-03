@@ -4,6 +4,10 @@
 
 > Use Python only. Create a project called `practice1` in the existing SCAV repository. Build a FastAPI API with `GET /health`, Docker support, tests, a README, and interactive Swagger documentation.
 
+## Exercise 2 prompt
+
+> See [`exercise_02_ffmpeg/PROMPTS.md`](exercise_02_ffmpeg/PROMPTS.md).
+
 ## Exercise 3 prompt
 
 > Move the S1 implementation into a clean structure with `app/`, `services/`, and `tests/`; split the code into meaningful modules and keep the S1 tests passing.
@@ -78,13 +82,7 @@ The justification paragraph is written by the authors without AI and lives in `R
 - Saved the screenshots in `practice1/screenshots/` and linked them in `practice1/README.md`.
 - Kept the S1 classes and original compatibility tests separate from the new API code.
 
-## Exercise 2 prompt
-
-See [`exercise_02_ffmpeg/PROMPTS.md`](exercise_02_ffmpeg/PROMPTS.md).
-
 ## Exercise 9 prompt
-
-_Run on 3 December 2026, after the implementation and fixes._
 
 > Review the attached Dockerfiles, docker-compose.yml, .dockerignore and requirements.txt. Look at image size, running as root, layer caching, secrets, reliability and reproducibility. For each suggestion, explain the problem, the proposed change, its benefit and its risk. Only comment on what is in these files, and do not invent measurements. The tests must keep running with "docker compose run api pytest".
 
@@ -92,39 +90,6 @@ Decisions are in [`AI_REVIEW.md`](AI_REVIEW.md).
 
 ## Exercise 10 prompt
 
-_Run on 3 December 2026, after the implementation and fixes._
-
 > This is my own API, running locally with Docker Compose. Act as a security tester and find ways to break it: huge files, huge image dimensions, corrupt images, "../../etc/passwd" as a file name, invalid parameters, 100 requests at once and slow CPU-bound requests. For each attack, say which code it targets, how to reproduce it against localhost, what result would mean it worked, and how to fix it. Do not claim an attack works unless it has been tested.
 
 Results are in [`AI_ATTACKS.md`](AI_ATTACKS.md).
-
-## Final review with Claude (3 December 2026)
-
-Prompts (original, in Spanish):
-
-> Estoy trabajando con Video_SCAV_Aitana_Ferran en la carpeta Practice 1. Te voy a adjuntar un pdf con los 10 ejercicios de la pràctica i quiero que compruebes que está todo listo y correctamente para entregar. Además de que està todo bien organizado y estructurado en las carpetas
-
-> QUIERO QUE HAGAS TODOS LOS ARREGLOS DE LA PRACTICE 1 [...]
-
-Changes made by the AI in [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824) (not by hand):
-
-- Ex. 3: the migrated zigzag was transposed; PSNR used the image maximum instead of 255; S1 tests failed when run from `first_seminar/`.
-- Ex. 6: flat images produced an infinite PSNR.
-- Ex. 7: fixed the wrong pixel-limit test and added regression tests.
-- Ex. 10: decompression bombs, request size, job limit, non-blocking routes, FFmpeg timeouts.
-- Structure: removed the duplicated `app.py` and `test_app.py`, renamed a screenshot, added docstrings and PEP 8 formatting.
-
-## How each exercise was verified
-
-| Exercise | Verification recorded |
-|---|---|
-| 1 | Screenshots of `/docs` and `/health` from Codespaces. |
-| 2 | `docker run ... -version` in Codespaces: FFmpeg 5.1.9 (`evidence/ffmpeg-version.txt`). |
-| 3 | All S1 regression tests passed in Docker (`evidence/coverage.txt`). |
-| 4 | Swagger screenshots (the mini-JPEG one retaken after the fixes). |
-| 5 | `docker compose up` and `/ffmpeg/resize` returned HTTP 200 (`evidence/compose.txt`). |
-| 6 | Swagger screenshot; flat-image case retested over HTTP (`evidence/attacks_after.md`). |
-| 7 | Docker run: 47 passed, 97.39% coverage (`evidence/coverage.txt`). |
-| 8 | Diagram compared with the source code. |
-| 9 | Image sizes measured before and after (`evidence/image-sizes.txt`). |
-| 10 | HTTP attacks before and after (`evidence/`). The 11 MiB fix was retested: HTTP 413. |
