@@ -182,12 +182,11 @@ Latest Docker run (commit `08e8dbf`): **47 tests passed, 97.39% coverage** ([out
 | Exercise | Evidence |
 |---|---|
 | 1 | [`/docs`](screenshots/ex1_docs.png), [`/health`](screenshots/ex1_health.png) |
-| 4 | [color](screenshots/ex4_color.png), [resize](screenshots/ex4_resize.png), [chroma](screenshots/ex4_chroma.png), [mini-JPEG](screenshots/ex4_jpeg.png) |
-| 6 | [`/battle`](screenshots/ex6_battle.png) |
-| 7 | [coverage](screenshots/ex7_coverage.png) |
 | 2 | [`ffmpeg -version`](evidence/ffmpeg-version.txt) |
+| 4 | [color](screenshots/ex4_color.png), [resize](screenshots/ex4_resize.png), [chroma](screenshots/ex4_chroma.png), [mini-JPEG](screenshots/ex4_jpeg.png) |
 | 5 | [Compose run](evidence/compose.txt) |
-| 7 | [tests and coverage](evidence/coverage.txt) |
+| 6 | [`/battle`](screenshots/ex6_battle.png) |
+| 7 | [coverage screenshot](screenshots/ex7_coverage.png), [full test output](evidence/coverage.txt) |
 | 9 | [image sizes](evidence/image-sizes.txt) |
 | 10 | attacks [before](evidence/attacks_before.md) and [after](evidence/attacks_after.md) |
 
