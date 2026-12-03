@@ -77,7 +77,7 @@ flowchart LR
 
 ## Exercise 5 — Communication design justification
 
-We have used Docker Compose to start the two containers and allow them to work together. So that the API can communicate with the FFmpeg container, we have chosen to use a shared volume. In this way, the two containers can access the same files: the API leaves the files that have to be processed and FFmpeg accesses them to perform the necessary operations. Once the process is finished, FFmpeg saves the result in the same volume so that the API can retrieve it. We have chosen this option because it is a simple and practical solution, as it allows containers to share information without having to implement other more complex communication systems. In addition, each container maintains its own function independently.
+We have used Docker Compose to start the two containers and allow them to work together. So that the API can communicate with the FFmpeg container, we have chosen to use a shared volume and HTTP requests. In this way, the two containers can access the same files: the API saves the files that have to be processed in the shared volume and sends an HTTP request to FFmpeg with the necessary information. FFmpeg then accesses the files to perform the required operations. Once the process is finished, FFmpeg saves the result in the same volume so that the API can retrieve it. We have chosen this option because it is a simple and practical solution, as it allows containers to share files and communicate without having to implement other more complex systems. In addition, each container maintains its own function independently.
 
 ## Limits and error codes
 
