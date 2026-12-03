@@ -77,7 +77,19 @@ flowchart LR
 
 ## Exercise 5 — Communication design justification
 
-For the communication design between the API and the FFmpeg container, we have employed a hybrid architecture: a shared Docker volume (`shared_media`) for file exchange, combined with a lightweight HTTP request to notify the system of an event. The primary reason for this is efficiency; transferring large video files or images via HTTP requests between containers consumes significant bandwidth and memory. By using a shared volume, both containers gain direct access to the same file system, making read and write operations instantaneous. Meanwhile, we use an HTTP request (POST `/process`) solely to transmit metadata, such as the file name. We opted against more complex alternatives—such as using message queues or executing commands directly from the API via `docker exec`—because the latter would require exposing the Docker socket, which poses a security risk. Therefore, this combination offers us a decoupled, safe and highly efficient system.
+> **PENDING:** paragraph to be written by the authors, without AI.
+
+## Limits and error codes
+
+| Limit | Response |
+|---|---|
+| Upload or request body over 10 MiB | 413 |
+| Image over 16,777,216 pixels | 400 |
+| `/jpeg/encode` image over 4,194,304 pixels | 413 |
+| More than 4 image jobs at the same time | 503 with `Retry-After` |
+| FFmpeg service failure | 502 |
+
+Identical images report a PSNR of 100 dB, as in S1.
 
 ## API endpoints and curl examples
 
@@ -155,15 +167,31 @@ curl -fS -X POST http://localhost:8000/battle \
   -F 'target_size_bytes=5000'
 ```
 
-## Exercise 7 — AI test failure and Docker coverage
+## Exercise 7 — AI test failures and Docker coverage
 
-The AI-generated FFmpeg response mocks represented `response.headers` as a dictionary. The real urllib response supplies header methods, and `resize_with_ffmpeg()` calls `response.headers.get_content_type()`. This caused an `AttributeError` and the test failed before reaching the behavior under test.
+**Wrong AI test 1.** The AI-generated FFmpeg response mocks represented `response.headers` as a dictionary, but `resize_with_ffmpeg()` calls `response.headers.get_content_type()`. The test raised `AttributeError` before reaching the behavior under test. The mocks now use `email.message.Message`.
 
-The mocks were corrected to use `email.message.Message`, assign `Content-Type`, and consequently provide `get_content_type()` as the production code expects.
+**Wrong AI test 2.** `test_image_with_excessive_pixel_dimensions_is_rejected_before_decode` built a PNG with no `IDAT` chunk. Pillow rejected it as invalid, so the expected "pixel limit" message never appeared (reproduced with Pillow 13.0.0). The fake PNG now includes an `IDAT` chunk, and a 20000×20000 case covers Pillow's `DecompressionBombError`, which the code did not catch.
 
-Docker verification: **36 tests passed** and **96.19% total coverage**.
+The screenshot [`screenshots/ex7_coverage.png`](screenshots/ex7_coverage.png) shows an **earlier version** of the suite (36 tests, 96.19% coverage). The suite changed afterwards, so run it again and update the evidence.
 
-The Exercise 7 Docker coverage screenshot is stored at [`screenshots/ex7_coverage.png`](screenshots/ex7_coverage.png). The Exercise 4 and Exercise 6 Swagger screenshots are stored in [`screenshots/`](screenshots/).
+## Evidence
+
+| Exercise | Evidence |
+|---|---|
+| 1 | [`/docs`](screenshots/ex1_docs.png), [`/health`](screenshots/ex1_health.png) |
+| 4 | [color](screenshots/ex4_color.png), [resize](screenshots/ex4_resize.png), [chroma](screenshots/ex4_chroma.png), [mini-JPEG](screenshots/ex4_jpeg.png) |
+| 6 | [`/battle`](screenshots/ex6_battle.png) |
+| 7 | [coverage (earlier run)](screenshots/ex7_coverage.png) |
+| 2, 7, 9, 10 | generated in `evidence/` by the script below |
+
+On a machine with Docker and the full Git history (for example Codespaces), run from `practice1/`:
+
+```bash
+bash collect_evidence.sh
+```
+
+It saves the FFmpeg version, image sizes before and after, test coverage, and the attack results before and after the fixes.
 
 ## Run the test suite and coverage in Docker
 
@@ -188,23 +216,27 @@ python -m pytest
 practice1/
 ├── app/main.py                 # FastAPI routes
 ├── services/
-│   ├── codec_battle.py         # JPEG/JPEG 2000 comparison and quality metrics
-│   ├── color.py                # RGB/YUV conversion and zigzag operations
+│   ├── codec_battle.py         # JPEG/JPEG 2000 comparison and metrics
+│   ├── color.py                # RGB/YUV conversion and zigzag scan
 │   ├── dwt.py                  # Haar wavelet helpers
 │   ├── ffmpeg_client.py        # API-side FFmpeg HTTP client
-│   ├── image_processing.py     # Image loading, resizing, chroma subsampling
+│   ├── image_processing.py     # Loading, resizing, chroma subsampling
 │   ├── jpeg.py                 # DCT, quantization, RLE, PSNR helpers
 │   └── mini_jpeg.py            # Educational mini-JPEG encoder
-├── exercise_02_ffmpeg/
-│   ├── Dockerfile              # FFmpeg service image
-│   └── server.py               # Small HTTP bridge that invokes FFmpeg
-├── exercise_05_compose/        # Exercise 5 notes
-├── screenshots/                # Exercise screenshots and test evidence
-├── tests/                      # API, service, and S1 regression tests
+├── tests/                      # API, service and S1 regression tests
+├── exercise_01_fastapi/        # Snapshot of the minimal Exercise 1 API
+├── exercise_02_ffmpeg/         # FFmpeg CLI image and Compose HTTP bridge
+├── exercise_05_compose/        # Exercise 5 run notes
+├── attacks/run_attacks.py      # Exercise 10 attacks
+├── screenshots/                # Swagger and coverage screenshots
+├── collect_evidence.sh         # Generates the files in evidence/
 ├── docker-compose.yml          # API + FFmpeg services and shared volume
 ├── Dockerfile                  # FastAPI image
 ├── pytest.ini                  # pytest-cov configuration (70% minimum)
-└── requirements.txt            # Python dependencies
+├── requirements.txt            # Python dependencies
+├── PROMPTS.md                  # AI prompts, fixes and verification
+├── AI_REVIEW.md                # Exercise 9
+└── AI_ATTACKS.md               # Exercise 10
 ```
 
-The original S1 seminar notebook and its background are in [`../first_seminar/`](../first_seminar/). The AI prompts and recorded manual fixes for the API exercises are in [`PROMPTS.md`](PROMPTS.md).
+The original S1 seminar is in [`../first_seminar/`](../first_seminar/).

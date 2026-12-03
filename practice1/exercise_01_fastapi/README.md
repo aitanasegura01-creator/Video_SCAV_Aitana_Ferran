@@ -1,6 +1,6 @@
 # Exercise 1 — FastAPI + Docker
 
-This exercise implements a minimal FastAPI service packaged in Docker.
+This exercise implements a minimal FastAPI service packaged in Docker. It is kept as a snapshot of Exercise 1; the complete API is in `../app/`.
 
 ## Endpoints and documentation
 
@@ -36,4 +36,4 @@ Run from this directory:
 python -m pytest -q
 ```
 
-Save the manually captured Exercise 1 screenshots in `../screenshots/` (that is, `practice1/screenshots/`).
+Screenshots: [`/docs`](../screenshots/ex1_docs.png) and [`/health`](../screenshots/ex1_health.png).

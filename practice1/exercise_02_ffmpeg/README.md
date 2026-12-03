@@ -7,14 +7,14 @@ This Dockerfile builds a dedicated image whose entrypoint is the FFmpeg CLI. The
 From the repository root:
 
 ```bash
-docker build -t practice1-ffmpeg -f practice1/exercise_02_ffmpeg/Dockerfile practice1/exercise_02_ffmpeg
-docker run --rm practice1-ffmpeg -version
+docker build -t practice1-ffmpeg-cli -f practice1/exercise_02_ffmpeg/Dockerfile practice1/exercise_02_ffmpeg
+docker run --rm practice1-ffmpeg-cli -version
 ```
 
 The Dockerfile defaults to `ffmpeg -version`, and arguments after the image name are passed directly to FFmpeg. To save the complete output as evidence:
 
 ```bash
-docker run --rm practice1-ffmpeg -version 2>&1 | tee practice1/exercise_02_ffmpeg/ffmpeg-version.txt
+docker run --rm practice1-ffmpeg-cli -version 2>&1 | tee practice1/evidence/ffmpeg-version.txt
 ```
 
 The exact version and build configuration depend on the Debian package available at build time. Record the output produced by your own Docker build rather than relying on a version string copied from another environment.

@@ -6,5 +6,8 @@
 
 ## Changes made by hand
 
-- The code has not been manually changed after generation. Review and test it locally before submission.
-- Capture the real `/docs` screenshot from the running container and save it under `practice1/screenshots/`.
+- The generated code was not changed by hand.
+
+## Verification
+
+- The API was run in a container in Codespaces; see [`/docs`](../screenshots/ex1_docs.png) and [`/health`](../screenshots/ex1_health.png).

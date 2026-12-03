@@ -15,15 +15,17 @@ Each deliverable is in its own folder, with its own README explaining what was d
 | Folder | Topic | Status |
 |---|---|---|
 | [first_seminar](first_seminar/) | From RGB to JPEG: color spaces, chroma subsampling, DCT, RLE and DWT | ✅ Done |
+| [practice1](practice1/) | JPEG as a service: FastAPI, Docker, FFmpeg and docker-compose | In progress |
 
 ## Repository structure
 
 ```
-Video_SCAV/
+Video_SCAV_Aitana_Ferran/
 ├── README.md            # This file (general overview)
 ├── requirements.txt     # Python libraries used in the labs
 ├── .gitignore
-└── first_seminar/       # Each deliverable has its own folder and README
+├── first_seminar/       # Each deliverable has its own folder and README
+└── practice1/           # Practice 1 (see its README to run it)
 ```
 
 ## General setup
@@ -31,8 +33,8 @@ Video_SCAV/
 Requirements: Python 3.10+ and [FFmpeg](https://ffmpeg.org/download.html). All the labs can also be run directly in Google Colab.
 
 ```bash
-git clone https://github.com/aitanasegura01-creator/Video_SCAV.git
-cd Video_SCAV
+git clone https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran.git
+cd Video_SCAV_Aitana_Ferran
 pip install -r requirements.txt
 ```
 

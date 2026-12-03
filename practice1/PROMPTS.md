@@ -23,11 +23,7 @@
 
 > Implement Docker Compose for the API and FFmpeg containers. Use a shared volume and a lightweight HTTP bridge for metadata, and document why this communication design is appropriate and safe.
 
-For the communication design between the API and the FFmpeg container, we have employed a hybrid architecture: a shared Docker volume (`shared_media`) for file exchange, combined with a lightweight HTTP request to notify the system of an event.
-The primary reason for this is efficiency; transferring large video files or images via HTTP requests between containers consumes significant bandwidth and memory.
-By using a shared volume, both containers gain direct access to the same file system, making read and write operations instantaneous.
-Meanwhile, we use an HTTP request (POST `/process`) solely to transmit metadata, such as the file name.
-We opted against more complex alternatives—such as using message queues or executing commands directly from the API via `docker exec`—because the latter would require exposing the Docker socket, which poses a security risk. Therefore, this combination offers us a decoupled, safe and highly efficient system.
+The justification paragraph is written by the authors without AI and lives in `README.md`.
 
 ## Exercise 6 prompt
 
@@ -64,7 +60,7 @@ We opted against more complex alternatives—such as using message queues or exe
 - The diagram shows that only `/ffmpeg/resize` crosses to the FFmpeg service; its input/output file bytes use the named shared volume while job metadata travels over HTTP. The other image routes and `/battle` run in the API container.
 - Clarified in the README that `/jpeg/encode` is an educational mini-JPEG stream, and that `/battle` returns the closest attainable target size rather than promising an exact byte match. JPEG 2000 availability depends on the Pillow build.
 - README command examples use paths relative to `practice1/` and include curl examples for every current API route.
-- The README now embeds Exercise 4 Swagger captures, the Exercise 6 battle capture, and the Exercise 7 terminal coverage capture directly.
+- The README links to the screenshots instead of embedding them.
 
 ## Implementation changes
 
@@ -80,6 +76,51 @@ We opted against more complex alternatives—such as using message queues or exe
 - Verified and installed the project dependencies locally.
 - Captured `/docs` screenshots for `/color/rgb-to-yuv`, `/image/resize`, `/image/chroma`, and `/jpeg/encode`.
 - Saved the screenshots in `practice1/screenshots/` and linked them in `practice1/README.md`.
-- Embedded the Exercise 6 battle screenshot and Exercise 7 Docker coverage screenshot in the README.
 - Kept the S1 classes and original compatibility tests separate from the new API code.
-- The existing `ex4_color.png.png` filename retains a duplicate `.png` extension; it can be renamed to `ex4_color.png` and the README link updated in a future cleanup.
+
+## Exercise 2 prompt
+
+See [`exercise_02_ffmpeg/PROMPTS.md`](exercise_02_ffmpeg/PROMPTS.md).
+
+## Exercise 9 prompt
+
+> **PENDING:** paste the prompt that was used for the infrastructure review.
+
+Decisions are in [`AI_REVIEW.md`](AI_REVIEW.md).
+
+## Exercise 10 prompt
+
+> **PENDING:** paste the prompt that was used to look for attacks.
+
+Results are in [`AI_ATTACKS.md`](AI_ATTACKS.md).
+
+## Final review with Claude (3 December 2026)
+
+Prompts (original, in Spanish):
+
+> Estoy trabajando con Video_SCAV_Aitana_Ferran en la carpeta Practice 1. Te voy a adjuntar un pdf con los 10 ejercicios de la pràctica i quiero que compruebes que está todo listo y correctamente para entregar. Además de que està todo bien organizado y estructurado en las carpetas
+
+> QUIERO QUE HAGAS TODOS LOS ARREGLOS DE LA PRACTICE 1 [...]
+
+Changes made by the AI in [cb2d42d](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/commit/cb2d42d31bae4d92138487a30880c74c3734a824) (not by hand):
+
+- Ex. 3: the migrated zigzag was transposed; PSNR used the image maximum instead of 255; S1 tests failed when run from `first_seminar/`.
+- Ex. 6: flat images produced an infinite PSNR.
+- Ex. 7: fixed the wrong pixel-limit test and added regression tests.
+- Ex. 10: decompression bombs, request size, job limit, non-blocking routes, FFmpeg timeouts.
+- Structure: removed the duplicated `app.py` and `test_app.py`, renamed a screenshot, added docstrings and PEP 8 formatting.
+
+## How each exercise was verified
+
+| Exercise | Verification recorded |
+|---|---|
+| 1 | Screenshots of `/docs` and `/health` from Codespaces. |
+| 2 | Local `ffmpeg -version` run reported 5.1.9 before the Dockerfile changed; repeat it. |
+| 3 | After the final fixes, without Docker: 18 S1 and service tests passed; the 2 DWT tests could not run (PyWavelets missing). |
+| 4 | Swagger screenshots (the mini-JPEG one predates the zigzag and PSNR fixes). |
+| 5 | `docker compose config` accepted the file; repeat `docker compose up`. |
+| 6 | Swagger screenshot; flat-image fix checked at function level. |
+| 7 | Earlier Docker run: 36 passed, 96.19%. **Pending** for the current suite. |
+| 8 | Diagram compared with the source code. |
+| 9 | **Pending** (`collect_evidence.sh`). |
+| 10 | Function-level checks only; HTTP attacks **pending**. |
