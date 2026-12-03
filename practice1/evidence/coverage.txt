@@ -1,9 +1,5 @@
- Volume practice1_practice1_shared Creating 
- Volume practice1_practice1_shared Creating 
  Network practice1_default Creating 
  Network practice1_default Creating 
- Volume practice1_practice1_shared Created 
- Volume practice1_practice1_shared Created 
  Network practice1_default Created 
  Network practice1_default Created 
  Container practice1-ffmpeg-1 Creating 
@@ -12,8 +8,8 @@
  Container practice1-ffmpeg-1 Started 
  Container practice1-ffmpeg-1 Waiting 
  Container practice1-ffmpeg-1 Healthy 
- Container practice1-api-run-f1c30fb03b7c Creating 
- Container practice1-api-run-f1c30fb03b7c Created 
+ Container practice1-api-run-d279f0ebd7c5 Creating 
+ Container practice1-api-run-d279f0ebd7c5 Created 
 ============================= test session starts ==============================
 platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
 rootdir: /app
@@ -38,7 +34,7 @@ _______________ coverage: platform linux, python 3.12.16-final-0 _______________
 Name                           Stmts   Miss  Cover   Missing
 ------------------------------------------------------------
 app/__init__.py                    0      0   100%
-app/main.py                      106      2    98%   198-199
+app/main.py                      112      3    97%   81, 206-207
 services/__init__.py               6      0   100%
 services/codec_battle.py          87      4    95%   61, 74, 133, 162
 services/color.py                 25      1    96%   34
@@ -48,6 +44,6 @@ services/image_processing.py      43      0   100%
 services/jpeg.py                  58      2    97%   41, 57
 services/mini_jpeg.py             47      0   100%
 ------------------------------------------------------------
-TOTAL                            416     10    98%
-Required test coverage of 70% reached. Total coverage: 97.60%
-======================== 47 passed, 1 warning in 3.98s =========================
+TOTAL                            422     11    97%
+Required test coverage of 70% reached. Total coverage: 97.39%
+======================== 47 passed, 1 warning in 3.33s =========================
