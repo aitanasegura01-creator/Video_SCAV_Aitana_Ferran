@@ -1,0 +1,489 @@
+ ▐▛███▛█   Claude Code v2.1.354
+▝▜██████▀  Opus 5.6 with medium effort · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran/practice2
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ /clear                                                                        
+
+❯ /new-endpoint Implement POST /convert in practice2/: an endpoint that         
+  receives an uploaded video file and a target codec parameter (vp8, vp9, h265, 
+  or av1), transcodes the video using FFmpeg, and returns the converted video   
+  file.                                                                         
+                                                                                
+  Follow these technical and architectural requirements:                        
+  1. Containers & Audio Codecs:                                                 
+     - vp8 and vp9: output as .webm (video/webm) with Opus audio (libopus).     
+     - h265: output as .mp4 (video/mp4) with AAC audio (aac) and -tag:v hvc1 so 
+  the resulting MP4 plays properly in web browsers.                             
+     - av1: output as .mp4 (video/mp4) with AAC audio (aac).                    
+     - Keep only the first audio track, converted to stereo.                    
+  2. Encoders & Performance:                                                    
+     - Use the encoder configurations defined in services/codecs.py (ensuring   
+  av1 uses libsvtav1 with a fast preset, e.g., -preset 8 or 10, since Colab     
+  CPUs are slow).                                                               
+  3. Reusable Service Architecture (Crucial):                                   
+     - Implement the core transcoding logic as a single, clean, reusable        
+  function in services/ that accepts optional bitrate (in kbit/s) and height    
+  (resolution scaling) parameters. Exercise 3 (Codec Wars at equal bitrate) and 
+  Exercise 4 (adaptive encoding ladder) will directly reuse this exact          
+  function—do not duplicate encoding logic across endpoints.                    
+  4. Validation & Error Handling:                                               
+     - Return HTTP 422 if an unknown/unsupported codec is requested.            
+     - Return HTTP 400 if the uploaded file is missing, empty, or not a valid   
+  video.                                                                        
+  5. Testing & Evidence:                                                        
+     - Write comprehensive pytest tests in practice2/tests/ using a very short  
+  (1s) clip to keep test execution fast, covering all 4 codecs, optional        
+  bitrate/height parameters, and all 400/422 error cases.                       
+     - Run the endpoint/service on the first 5 seconds of                       
+  /content/drive/MyDrive/S2_videos/bbb_20s.mp4 across all 4 codecs and save an  
+  ffprobe summary for each output (video/audio codec, container format,         
+  resolution, output file size, and encoding time) in                           
+  practice2/evidence/ex2_convert.txt.                                           
+  6. Constraints:                                                               
+     - Follow PEP8, add clear comments, update practice2/PROMPTS.md, do not     
+  touch seminar2, practice1, or first_seminar, and do not commit yet.           
+
+● Skill(new-endpoint)
+  ⎿  Loaded skill
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The skill's arguments arrived empty, so I'm building from your specified
+  endpoint, reusing the existing ffmpeg and probe helpers. Next I'm checking a
+  few encoder behaviours that affect the defaults. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● VP8 needs an explicit bitrate cap, since it otherwise drops to 256 kbit/s, and
+  x265 and SVT-AV1 fail on odd frame sizes. AV1 preset 10 ran in 10.6 s against
+  24.6 s for preset 8, so I'm going with 10. · summary
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/practice2
+      python - <<'E'…)
+  ⎿  ......................................
+        [100%]
+     ============================= slowest 5 durations ====================
+     … +12 lines (ctrl+o to expand)
+  ⎿  Updated services/codecs.py +62 -10
+       1 -"""Target codecs of Practice 2 and the FFmpeg encoder used for 
+         -each one."""                                                   
+       1 +"""Target codecs of Practice 2 and the FFmpeg configuration use
+         +d for each one."""                                             
+       2 
+       3 +from dataclasses import dataclass                              
+       4  from typing import Any
+       5 
+       6  from services.ffmpeg import run_ffmpeg
+       7 
+       7 -# Codec name used by the API -> FFmpeg encoder.                
+       8 -# AV1 uses SVT-AV1 because it is much faster than the reference
+         - encoder (libaom-av1).                                         
+       9 -CODEC_ENCODERS: dict[str, str] = {                             
+      10 -    "vp8": "libvpx",                                           
+      11 -    "vp9": "libvpx-vp9",                                       
+      12 -    "h265": "libx265",                                         
+      13 -    "av1": "libsvtav1",                                        
+       8 +                                                               
+       9 +@dataclass(frozen=True)                                        
+      10 +class CodecConfig:                                             
+      11 +    """FFmpeg options and output container of one target codec.
+         +"""                                                            
+      12 +                                                               
+      13 +    encoder: str                                               
+      14 +    # Always used: speed preset and options that the codec need
+         +s.                                                             
+      15 +    encoder_args: tuple[str, ...]                              
+      16 +    # Only used when no bitrate is requested: constant quality 
+         +instead of a target size.                                      
+      17 +    # The CRF scale is different in each encoder, so the number
+         +s cannot be compared.                                          
+      18 +    quality_args: tuple[str, ...]                              
+      19 +    audio_encoder: str                                         
+      20 +    extension: str                                             
+      21 +    media_type: str                                            
+      22 +                                                               
+      23 +                                                               
+      24 +# Codec name used by the API -> its configuration.             
+      25 +# The presets are fast ones because the Colab CPUs are slow.   
+      26 +CODEC_CONFIGS: dict[str, CodecConfig] = {                      
+      27 +    "vp8": CodecConfig(                                        
+      28 +        encoder="libvpx",                                      
+      29 +        encoder_args=("-deadline", "good", "-cpu-used", "4"),  
+      30 +        # In VP8 the CRF needs a maximum bitrate: without -b:v 
+         +FFmpeg limits it to 256 kbit/s.                                
+      31 +        # See https://trac.ffmpeg.org/wiki/Encode/VP8          
+      32 +        quality_args=("-crf", "10", "-b:v", "8M"),             
+     … +44 lines (ctrl+o to expand)
+  ⎿  Created services/transcode.py +50
+       1 +"""Transcode a video to one of the target codecs (VP8, VP9, H.2
+         +65 or AV1)."""                                                 
+       2 +                                                               
+       3 +from services.codecs import CODEC_CONFIGS                      
+       4 +from services.ffmpeg import run_ffmpeg                         
+       5 +from services.histogram import check_is_video                  
+       6 +from services.resolution import build_scale_filter             
+       7 +                                                               
+       8 +AUDIO_BITRATE = "128k"                                         
+       9 +                                                               
+      10 +# Without a requested height the size is kept, but rounded down
+         + to even numbers:                                              
+      11 +# libx265 and libsvtav1 fail with odd sizes in yuv420p.        
+      12 +EVEN_SIZE_FILTER = "scale=trunc(iw/2)*2:trunc(ih/2)*2"         
+      13 +                                                               
+      14 +                                                               
+      15 +def transcode(                                                 
+      16 +    input_path: str,                                           
+      17 +    output_path: str,                                          
+      18 +    codec: str,                                                
+      19 +    bitrate: int | None = None,                                
+      20 +    height: int | None = None,                                 
+      21 +) -> None:                                                     
+      22 +    """Encode ``input_path`` with ``codec``, a key of ``CODEC_C
+         +ONFIGS``.                                                      
+      23 +                                                               
+      24 +    ``bitrate`` is the target (average) video bitrate in kbit/s
+         +. Without it, the default                                      
+      25 +    constant quality of the codec is used. ``height`` must be e
+         +ven, and the width is computed                                 
+      26 +    to keep the aspect ratio. Only the first audio track is kep
+         +t, as stereo.                                                  
+      27 +                                                               
+      28 +    The extension of ``output_path`` chooses the container, so 
+         +it should be the one in                                        
+      29 +    ``CODEC_CONFIGS``. Raises ``ValueError`` if the codec is un
+         +known and ``FFmpegError`` if                                   
+      30 +    the input is not a video or the encoding fails.            
+      31 +    """                                                        
+      32 +    if codec not in CODEC_CONFIGS:                             
+      33 +        raise ValueError(f"unknown codec {codec!r}, use one of 
+         +{list(CODEC_CONFIGS)}")                                        
+      34 +    config = CODEC_CONFIGS[codec]                              
+      35 +    check_is_video(input_path)                                 
+      36 +                                                               
+      37 +    rate_args = config.quality_args if bitrate is None else ("-
+         +b:v", f"{bitrate}k")                                           
+      38 +    container_args = ["-movflags", "+faststart"] if config.exte
+         +nsion == ".mp4" else []                                        
+      39 +    run_ffmpeg([                                               
+      40 +        "-i", input_path,                                      
+     … +10 lines (ctrl+o to expand)
+  ⎿  Updated app/main.py +46 -1
+      10  from starlette.background import BackgroundTask
+      11 
+      12  from services.chroma import PIXEL_FORMATS, change_chroma, compa
+          re_chroma_sizes
+      13 -from services.codecs import get_codecs                         
+      13 +from services.codecs import CODEC_CONFIGS, get_codecs          
+      14  from services.container import build_container
+      15  from services.ffmpeg import FFmpegError
+      16  from services.gop import get_gop
+     ...
+      19  from services.resolution import change_resolution, get_resoluti
+          on
+      20  from services.thumbnail import TimestampError, extract_thumbnai
+          l
+      21  from services.tracks import get_tracks
+      22 +from services.transcode import transcode                       
+      23  from services.video_info import get_video_info
+      24 
+      25  app = FastAPI(
+     ...
+      34  # Longest clip (seconds) that /bbb-container can generate.
+      35  MAX_CLIP_DURATION = 600
+      36 
+      37 +# Highest video bitrate (kbit/s) that /convert accepts: the lim
+         +it of SVT-AV1.                                                 
+      38 +MAX_BITRATE = 100_000                                          
+      39 
+      40 +                                                               
+      41  @app.get("/health")
+      42  def health_check() -> dict[str, str]:
+      43      """Report that the API process is ready to receive requests
+          ."""
+     ...
+       66      return input_path
+       67 
+       68 
+       69 +@app.post("/convert", response_class=FileResponse)            
+       70 +def convert_video(                                            
+       71 +    # Optional only for FastAPI: a missing file must give 400,
+          + not its automatic 422.                                       
+       72 +    video: UploadFile | None = File(None, description="Video t
+          +o convert (required)"),                                       
+       73 +    codec: Literal["vp8", "vp9", "h265", "av1"] = Form(..., de
+          +scription="Target codec"),                                    
+       74 +    bitrate: int | None = Form(                               
+       75 +        None, gt=0, le=MAX_BITRATE,                           
+       76 +        description="Video bitrate in kbit/s. Optional: consta
+          +nt quality without it.",                                      
+       77 +    ),                                                        
+       78 +    height: int | None = Form(                                
+       79 +        None, gt=0, le=MAX_DIMENSION, multiple_of=2,          
+       80 +        description="Output height (even). Optional: the size 
+          +is kept without it.",                                         
+     … +32 lines (ctrl+o to expand)
+  ⎿  Created tests/test_convert.py +202
+        1 +"""Tests for the POST /convert endpoint and the transcode() se
+          +rvice."""                                                     
+        2 +                                                              
+        3 +from pathlib import Path                                      
+        4 +import sys                                                    
+        5 +import tempfile                                               
+        6 +from typing import Any                                        
+        7 +                                                              
+        8 +import pytest                                                 
+        9 +from fastapi.testclient import TestClient                     
+       10 +from httpx import Response                                    
+       11 +                                                              
+       12 +# Add practice2/ to the path so tests work from the repo root 
+          +or from practice2/                                            
+       13 +PRACTICE2_ROOT = Path(__file__).resolve().parents[1]          
+       14 +if str(PRACTICE2_ROOT) not in sys.path:                       
+       15 +    sys.path.insert(0, str(PRACTICE2_ROOT))                   
+       16 +                                                              
+       17 +from app.main import app                                      
+       18 +from services.codecs import CODEC_CONFIGS                     
+       19 +from services.ffmpeg import probe_json, run_ffmpeg            
+       20 +from services.transcode import transcode                      
+       21 +                                                              
+       22 +client = TestClient(app)                                      
+       23 +                                                              
+       24 +# codec -> ffprobe video codec, audio codec, extension, media 
+          +type and container                                            
+       25 +EXPECTED = {                                                  
+       26 +    "vp8": ("vp8", "opus", ".webm", "video/webm", "matroska,we
+          +bm"),                                                         
+       27 +    "vp9": ("vp9", "opus", ".webm", "video/webm", "matroska,we
+          +bm"),                                                         
+       28 +    "h265": ("hevc", "aac", ".mp4", "video/mp4", "mov,mp4,m4a,
+          +3gp,3g2,mj2"),                                                
+       29 +    "av1": ("av1", "aac", ".mp4", "video/mp4", "mov,mp4,m4a,3g
+          +p,3g2,mj2"),                                                  
+       30 +}                                                             
+       31 +                                                              
+       32 +                                                              
+       33 +@pytest.fixture(scope="module")                               
+       34 +def sample_video(tmp_path_factory: pytest.TempPathFactory) -> 
+          +Path:                                                         
+       35 +    """Generate a 1 s, 320x240 video with two audio tracks: 5.
+          +1 AC3 and mono MP3."""                                        
+       36 +    path = tmp_path_factory.mktemp("media") / "sample.mp4"    
+       37 +    run_ffmpeg([                                              
+       38 +        "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:dur
+          +ation=1",                                                     
+       39 +        "-f", "lavfi", "-i", "sine=frequency=440:duration=1", 
+       40 +        "-f", "lavfi", "-i", "sine=frequency=880:duration=1", 
+     … +162 lines (ctrl+o to expand)
+  ⎿  (timeout 5m)
+
+● All 38 pass. Now the real run through the live API. The encodes go one at a
+  time, with nothing else running, so the timings are reliable.
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● The four conversions passed, and the exit code 2 was just my final ls
+  confirming no temp folders remained. Next I'll update the docs, then run full
+  verification with the suite split into two parallel halves. · summary
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/practice2
+      sed -i 's/localhost:8000/localhost:8011/' evidence/ex2_convert.txt…)
+  ⎿  [1]-  Done                    python -m pytest -q -p no:cacheprovider
+     $(ls tests/test_*.py | awk 'NR % 2 == 1') > $out/a.txt 2>&1
+     [2]+  Done                    python -m pytest -q -p no:cacheprovider
+     … +21 lines (ctrl+o to expand)
+  ⎿  Updated evidence/ex2_convert.txt +4 -4
+       9  codec_name=ac3|codec_type=audio|channels=6
+      10 
+      11  == vp8 ==
+      12 -$ curl -F video=@bbb_5s.mp4 -F codec=vp8 http://localhost:8000/
+         -convert -o bbb_5s_vp8.webm                                     
+      12 +$ curl -F video=@bbb_5s.mp4 -F codec=vp8 http://localhost:8011/
+         +convert -o bbb_5s_vp8.webm                                     
+      13  HTTP 200, video/webm, 2059146 bytes, 6.354472 s
+      14  $ ffprobe -show_entries format=format_name,duration,bit_rate:st
+          ream=... bbb_5s_vp8.webm
+      15  codec_name=vp8|codec_type=video|codec_tag_string=[0][0][0][0]|w
+          idth=1920|height=1080|pix_fmt=yuv420p
+     ...
+      17  format_name=matroska,webm|duration=5.066000|bit_rate=3251711
+      18 
+      19  == vp9 ==
+      20 -$ curl -F video=@bbb_5s.mp4 -F codec=vp9 http://localhost:8000/
+         -convert -o bbb_5s_vp9.webm                                     
+      20 +$ curl -F video=@bbb_5s.mp4 -F codec=vp9 http://localhost:8011/
+         +convert -o bbb_5s_vp9.webm                                     
+      21  HTTP 200, video/webm, 823821 bytes, 38.965149 s
+      22  $ ffprobe -show_entries format=format_name,duration,bit_rate:st
+          ream=... bbb_5s_vp9.webm
+      23  codec_name=vp9|codec_type=video|codec_tag_string=[0][0][0][0]|w
+          idth=1920|height=1080|pix_fmt=yuv420p
+     ...
+      25  format_name=matroska,webm|duration=5.066000|bit_rate=1300941
+      26 
+      27  == h265 ==
+      28 -$ curl -F video=@bbb_5s.mp4 -F codec=h265 http://localhost:8000
+         -/convert -o bbb_5s_h265.mp4                                    
+      28 +$ curl -F video=@bbb_5s.mp4 -F codec=h265 http://localhost:8011
+         +/convert -o bbb_5s_h265.mp4                                    
+      29  HTTP 200, video/mp4, 451886 bytes, 21.052029 s
+      30  $ ffprobe -show_entries format=format_name,duration,bit_rate:st
+          ream=... bbb_5s_h265.mp4
+      31  codec_name=hevc|codec_type=video|codec_tag_string=hvc1|width=19
+          20|height=1080|pix_fmt=yuv420p
+     ...
+      33  format_name=mov,mp4,m4a,3gp,3g2,mj2|duration=5.066667|bit_rate=
+          713504
+      34 
+      35  == av1 ==
+      36 -$ curl -F video=@bbb_5s.mp4 -F codec=av1 http://localhost:8000/
+         -convert -o bbb_5s_av1.mp4                                      
+      36 +$ curl -F video=@bbb_5s.mp4 -F codec=av1 http://localhost:8011/
+         +convert -o bbb_5s_av1.mp4                                      
+      37  HTTP 200, video/mp4, 560579 bytes, 9.550047 s
+      38  $ ffprobe -show_entries format=format_name,duration,bit_rate:st
+          ream=... bbb_5s_av1.mp4
+      39  codec_name=av1|codec_type=video|codec_tag_string=av01|width=192
+          0|height=1080|pix_fmt=yuv420p
+  ⎿  Updated README.md +9
+      22    ```bash
+      23    curl http://localhost:8000/codecs
+      24    ```
+      25 +- `POST /convert` – converts the uploaded video to `codec`: `vp
+         +8` or `vp9` (WebM, Opus), `h265`                               
+      26 +  or `av1` (MP4, AAC). Optional: `bitrate` (kbit/s) and `height
+         +` (even, keeps the aspect ratio).                              
+      27 +  Only the first audio track is kept, as stereo.               
+      28 +                                                               
+      29 +  ```bash                                                      
+      30 +  curl -F video=@input.mp4 -F codec=vp9 http://localhost:8000/c
+         +onvert -o output.webm                                          
+      31 +  curl -F video=@input.mp4 -F codec=av1 -F bitrate=1000 -F heig
+         +ht=720 \                                                       
+      32 +    http://localhost:8000/convert -o output.mp4                
+      33 +  ```                                                          
+  ⎿  Updated PROMPTS.md +35
+      43    some encoders and an FFmpeg failure are simulated.
+      44  - Full suite (132 tests passed) and flake8 without problems.
+      45  - Real call to the running API, saved in `evidence/ex1_codecs.t
+          xt`.
+      46 +                                                               
+      47 +## Exercise 2 - Multi-codec converter (POST /convert)          
+      48 +                                                               
+      49 +**Prompt**                                                     
+      50 +> /new-endpoint Implement `POST /convert` in `practice2/`: an e
+         +ndpoint that receives an uploaded video file and a target `code
+         +c` parameter (`vp8`, `vp9`, `h265`, or `av1`), transcodes the v
+         +ideo using FFmpeg, and returns the converted video file.       
+      51 +>                                                              
+      52 +> 1. **Containers & audio:** VP8/VP9 as `.webm` with Opus; H.26
+         +5 as `.mp4` with AAC and `-tag:v hvc1`; AV1 as `.mp4` with AAC.
+         + Only the first audio track, in stereo.                        
+      53 +> 2. **Encoders:** use the configurations of `services/codecs.p
+         +y`, with a fast `libsvtav1` preset (8 or 10).                  
+      54 +> 3. **Reusable service:** a single function with optional `bit
+         +rate` (kbit/s) and `height`, to be reused in exercises 3 and 4.
+      55 +> 4. **Errors:** 422 for an unknown codec, 400 for a missing, e
+         +mpty or invalid video.                                         
+      56 +> 5. **Tests and evidence:** 1 s clips in the tests; ffprobe su
+         +mmary of 5 s of Big Buck Bunny in the 4 codecs.                
+      57 +> 6. **Constraints:** PEP8, clear comments, do not touch the ot
+         +her folders, do not commit.                                    
+      58 +                                                               
+      59 +(Shortened; the full prompt is in the agent log.)              
+      60 +                                                               
+      61 +**What the agent did**                                         
+      62 +- Extended `services/codecs.py`: each codec now has a `CodecCon
+         +fig` (encoder, preset, default                                 
+      63 +  quality, audio encoder, container). It replaces the old `CODE
+         +C_ENCODERS` table.                                             
+      64 +- Created `services/transcode.py` with `transcode(input, output
+         +, codec, bitrate, height)`.                                    
+      65 +  Without `bitrate` it uses constant quality; with it, an avera
+         +ge target bitrate.                                             
+      66 +- Added the `POST /convert` route in `app/main.py` and `tests/t
+         +est_convert.py`.                                               
+      67 +- Chose preset 10 for AV1: in a quick test with 5 s of 1080p it
+         + took 11 s, against 25 s with                                  
+      68 +  preset 8.                                                    
+      69 +- Problems found while testing the encoders: VP8 without a bitr
+         +ate is limited to 256 kbit/s                                   
+      70 +  (fixed with `-crf 10 -b:v 8M`), and `libx265` and `libsvtav1`
+         + fail with odd sizes (the size                                 
+      71 +  is rounded down to even numbers).                            
+      72 +                                                               
+      73 +**Our review and fixes**                                       
+      74 +- _To be filled in by the team._                               
+      75 +                                                               
+      76 +**How it was verified**                                        
+      77 +- Tests: codec, container, size and audio of every output check
+         +ed with ffprobe, `bitrate` and                                 
+      78 +  `height` in the 4 codecs, and the 400/422 cases.             
+      79 +- Full suite (163 tests passed) and flake8 without problems.   
+      80 +- Real calls to the running API with Big Buck Bunny, saved in `
+         +evidence/ex2_convert.txt`.                                     
+  ⎿  (timeout 6m 40s)
+
+● POST /convert works for all four codecs, both in the tests and in real calls
+  to the running API. Nothing is committed.
+
+  ┌───────────────┬────────┬──────────────────────┐
+  │     Check     │ Status │       Details        │
+  ├───────────────┼────────┼──────────────────────┤
+  │ Tests         │ PASS   │ 163 passed, 0 failed │
+  ├───────────────┼────────┼──────────────────────┤
+  │ PEP8          │ PASS   │ 0 problems           │
+  ├───────────────┼────────┼──────────────────────┤
+  │ Staged videos │ PASS   │ none                 │
+  └───────────────┴────────┴──────────────────────┘
+
+  Overall: READY to commit
+
+  First 5 s of Big Buck Bunny (1080p, default quality)
+
+  ┌───────┬──────────────────┬─────────┬────────┐
+  │ Codec │      Output      │  Size   │  Time  │
+  ├───────┼──────────────────┼─────────┼────────┤
+  │ VP8   │ WebM + Opus      │ 2.06 MB │ 6.4 s  │
+  ├───────┼──────────────────┼─────────┼────────┤
+  │ VP9   │ WebM + Opus      │ 0.82 MB │ 39.0 s │
+  ├───────┼──────────────────┼─────────┼────────┤
+  │ H.265 │ MP4 (hvc1) + AAC │ 0.45 MB │ 21.1 s │
+  ├───────┼──────────────────┼─────────┼────────┤
+  │ AV1   │ MP4 + AAC        │ 0.56 MB │ 9.6 s  │
+  └───────┴──────────────────┴─────────┴────────┘
+
+  The times cover the whole local request, which is almost all encoding. Don't
+  use these sizes to rank the codecs: each one ran at its own default quality.
+  Exercise 3 needs the same bitrate for all of them.
+
+  Files changed
+  - services/codecs.py: each codec now has a full configuration (encoder,
+    preset, quality, audio, container). This replaces the old CODEC_ENCODERS
+    table.
+  - services/transcode.py (new): transcode(input_path, output_path, codec, 
+    bitrate=None, height=None), ready to reuse in Exercises 3 and 4.
+  - app/main.py: the /convert route.
+  - Tests, evidence and docs: tests/test_convert.py, evidence/ex2_convert.txt,
+    README.md and PROMPTS.md.
+
+  Choices to know about
+  - AV1 preset: I used 10, which took about 11 s in a quick test against 25 s
+    for preset 8.
+  - VP8 default quality: without a bitrate, FFmpeg limits VP8 to 256 kbit/s, so
+    I set a quality level with an 8 Mbit/s ceiling.
+  - Odd frame sizes: they are rounded down to even numbers, because the H.265
+    and AV1 encoders reject them.
+  - Missing file: it returns 400 as you asked, while the other endpoints
+    return 422.
+  - bitrate is an average target, not a hard maximum. For the Exercise 4 ladder
+    you may want to add a peak limit.
+
+  Left for the team
+  - Fill in "Our review and fixes" for Exercise 2 in PROMPTS.md.
+  - Export this conversation to agent_logs/.
+  - Play the four outputs in a browser, since I only checked them with ffprobe.
+  - Review and commit.
+
+✻ Cogitated for 6m 18s · done 8:42 PM

@@ -1,16 +1,68 @@
-"""Target codecs of Practice 2 and the FFmpeg encoder used for each one."""
+"""Target codecs of Practice 2 and the FFmpeg configuration used for each one."""
 
+from dataclasses import dataclass
 from typing import Any
 
 from services.ffmpeg import run_ffmpeg
 
-# Codec name used by the API -> FFmpeg encoder.
-# AV1 uses SVT-AV1 because it is much faster than the reference encoder (libaom-av1).
-CODEC_ENCODERS: dict[str, str] = {
-    "vp8": "libvpx",
-    "vp9": "libvpx-vp9",
-    "h265": "libx265",
-    "av1": "libsvtav1",
+
+@dataclass(frozen=True)
+class CodecConfig:
+    """FFmpeg options and output container of one target codec."""
+
+    encoder: str
+    # Always used: speed preset and options that the codec needs.
+    encoder_args: tuple[str, ...]
+    # Only used when no bitrate is requested: constant quality instead of a target size.
+    # The CRF scale is different in each encoder, so the numbers cannot be compared.
+    quality_args: tuple[str, ...]
+    audio_encoder: str
+    extension: str
+    media_type: str
+
+
+# Codec name used by the API -> its configuration.
+# The presets are fast ones because the Colab CPUs are slow.
+CODEC_CONFIGS: dict[str, CodecConfig] = {
+    "vp8": CodecConfig(
+        encoder="libvpx",
+        encoder_args=("-deadline", "good", "-cpu-used", "4"),
+        # In VP8 the CRF needs a maximum bitrate: without -b:v FFmpeg limits it to 256 kbit/s.
+        # See https://trac.ffmpeg.org/wiki/Encode/VP8
+        quality_args=("-crf", "10", "-b:v", "8M"),
+        audio_encoder="libopus",
+        extension=".webm",
+        media_type="video/webm",
+    ),
+    "vp9": CodecConfig(
+        encoder="libvpx-vp9",
+        # row-mt: use more threads inside each frame.
+        encoder_args=("-deadline", "good", "-cpu-used", "4", "-row-mt", "1"),
+        # "-b:v 0" means constant quality, without a bitrate limit.
+        # See https://trac.ffmpeg.org/wiki/Encode/VP9
+        quality_args=("-crf", "31", "-b:v", "0"),
+        audio_encoder="libopus",
+        extension=".webm",
+        media_type="video/webm",
+    ),
+    "h265": CodecConfig(
+        encoder="libx265",
+        # FFmpeg writes the tag "hev1" by default, which Safari does not play.
+        encoder_args=("-preset", "fast", "-tag:v", "hvc1"),
+        quality_args=("-crf", "28"),
+        audio_encoder="aac",
+        extension=".mp4",
+        media_type="video/mp4",
+    ),
+    "av1": CodecConfig(
+        # SVT-AV1 is much faster than the reference encoder (libaom-av1).
+        encoder="libsvtav1",
+        encoder_args=("-preset", "10"),
+        quality_args=("-crf", "35"),
+        audio_encoder="aac",
+        extension=".mp4",
+        media_type="video/mp4",
+    ),
 }
 
 
@@ -30,6 +82,6 @@ def get_codecs() -> list[dict[str, Any]]:
     """
     available = get_available_encoders()
     return [
-        {"codec": codec, "encoder": encoder, "available": encoder in available}
-        for codec, encoder in CODEC_ENCODERS.items()
+        {"codec": codec, "encoder": config.encoder, "available": config.encoder in available}
+        for codec, config in CODEC_CONFIGS.items()
     ]
