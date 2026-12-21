@@ -378,3 +378,35 @@ As the GOP size (-g) increases from 12 to 60 and 250, the number of I-frames dro
 - Experiment: 1080p clip of 5 s (150 frames), cut without loss from `bbb_20s.mp4` (seconds 5 to 10) because there was no
   5 s clip in Drive. The script calls the endpoint with FastAPI's `TestClient`. Results:
   `screenshots/ex9_gop_comparison.json` and `screenshots/ex9_gop_chart.png`.
+
+## Exercise 10 - Prompt battle: thumbnail (`POST /thumbnail`)
+
+**Prompt**
+> Exercise 10 of the seminar (Prompt battle): Create a new endpoint `POST /thumbnail` that receives a video file and an optional `timestamp` parameter in seconds (default: `1.0`), extracts that single frame as a JPEG image using FFmpeg, and returns the image (or file response/metadata).
+> Follow our existing project structure: put the route logic in `app/`, the FFmpeg processing logic in `services/`, and unit/integration tests in `tests/`.
+> Handle errors cleanly: return HTTP 400 or 422 if the file is missing/invalid, if `timestamp` is negative, or if `timestamp` exceeds the video duration.
+> Add `pytest` tests covering valid thumbnail extraction and all error cases. Do not modify `practice1` or `first_seminar`.
+
+**FFmpeg command**
+```bash
+ffmpeg -y -hide_banner -ss 10.000000 -i input.mp4 -map 0:V:0 -frames:v 1 -c:v mjpeg -q:v 2 -f image2 -update 1 output.jpg
+```
+
+**What the agent did**
+- `services/thumbnail.py`: `extract_thumbnail` checks the timestamp against the duration of the video track and extracts
+  the frame. It reuses `check_is_video` (exercise 8) and `get_video_info` (exercise 4).
+- `app/main.py`: `POST /thumbnail` returns the JPEG. Timestamp out of range -> 422, file that is not a video -> 400.
+- `tests/test_thumbnail.py`: 20 tests (right frame at each second, default value, end of the video, and errors).
+
+**Good to know**
+- No frame starts after the last one, so FFmpeg writes nothing there. For timestamps at the very end (including exactly
+  the duration), the endpoint returns the last frame.
+- The default (1.0 s) also returns 422 if the video is shorter than 1 second.
+
+**What we had to fix by hand**
+- _To be completed by the team._
+
+**How it was verified**
+- All of `seminar2/tests` -> 125 passed (20 new + 105 existing, run by the agent in two parts).
+- Run by the agent through the HTTP API (uvicorn + curl): `bbb_20s.mp4` at 10 s -> HTTP 200 and a 1920x1080 JPEG. Also
+  MP4, MKV and WebM synthetic videos at 23.98, 29.97 and 60 fps, at 0 s, 1 s and exactly their duration -> all HTTP 200.

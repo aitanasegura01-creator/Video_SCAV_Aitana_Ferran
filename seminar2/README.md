@@ -18,6 +18,7 @@ Run: `cd seminar2 && uvicorn app.main:app --reload` · Tests: `pytest seminar2/t
 | POST | `/motion-vectors` | Returns the video (MP4, H.264, audio copied) with a 16x16 macroblock grid and its motion vectors drawn as arrows. The grid is fixed: it does not show the real partitions. Only H.264, MPEG-4 and MPEG-2 videos; other codecs → 400. |
 | POST | `/histogram` | Returns the video (MP4, H.264, audio copied) with its real-time YUV histogram on the right: three separate plots, from top to bottom Y, U and V. The output is wider than the input by half of its height (1920x1080 → 2460x1080). Images, text and audio-only files → 400. |
 | POST | `/gop` | Returns JSON with the type (`I`, `P`, `B`) and size in bytes of every video frame, in display order, plus the number of frames and average size of each type (`null` if there are none) and the total size of the video frames (no audio or container). Images, text and audio-only files → 400. |
+| POST | `/thumbnail` | Returns one frame of the video as a JPEG with the video's size. `timestamp` = position in seconds (default 1.0). Negative, non-numeric or after the end of the video track → 422. Images, text and audio-only files → 400. |
 
 ```bash
 curl http://localhost:8000/health
@@ -52,6 +53,10 @@ curl -X POST http://localhost:8000/histogram \
 # type and size of every frame (GOP)
 curl -X POST http://localhost:8000/gop \
   -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4"
+# frame at second 10 as JPEG
+curl -X POST http://localhost:8000/thumbnail \
+  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" \
+  -F timestamp=10 -o bbb_thumbnail.jpg
 ```
 
 ## GOP experiment (exercise 9)

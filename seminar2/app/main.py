@@ -16,6 +16,7 @@ from services.gop import get_gop
 from services.histogram import draw_histogram
 from services.motion import draw_motion_vectors
 from services.resolution import change_resolution, get_resolution
+from services.thumbnail import TimestampError, extract_thumbnail
 from services.tracks import get_tracks
 from services.video_info import get_video_info
 
@@ -274,3 +275,36 @@ def explore_gop(
         raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
     finally:  # only JSON is returned, so the file can be deleted right away
         shutil.rmtree(workdir, ignore_errors=True)
+
+
+@app.post("/thumbnail", response_class=FileResponse)
+def create_thumbnail(
+    video: UploadFile = File(..., description="Video to take the frame from"),
+    timestamp: float = Form(
+        1.0, ge=0, allow_inf_nan=False, description="Position of the frame in seconds"
+    ),
+) -> FileResponse:
+    """Return the frame at ``timestamp`` seconds as a JPEG with the video's size.
+
+    A negative timestamp or one after the end of the video returns 422.
+    """
+    workdir = tempfile.mkdtemp(prefix="s2_thumbnail_")
+    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
+    try:
+        input_path = _save_upload(video, workdir)
+        output_path = str(Path(workdir) / "output.jpg")
+        extract_thumbnail(input_path, output_path, timestamp)
+    except TimestampError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FFmpegError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+
+    stem = Path(video.filename or "video").stem
+    return FileResponse(
+        output_path,
+        media_type="image/jpeg",
+        filename=f"{stem}_thumbnail.jpg",
+        background=cleanup,  # delete the temp folder after sending the file
+    )

@@ -1,0 +1,163 @@
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran
+
+▎ Talk with Claude out loud · /voice call
+
+❯ /clear                                                                        
+
+❯ Exercise 10 of the seminar (Prompt battle): Create a new endpoint POST        
+  /thumbnail that receives a video file and an optional timestamp parameter in  
+  seconds (default: 1.0), extracts that single frame as a JPEG image using      
+  FFmpeg, and returns the image (or file response/metadata).                    
+  Follow our existing project structure: put the route logic in app/, the       
+  FFmpeg processing logic in services/, and unit/integration tests in tests/.   
+  Handle errors cleanly: return HTTP 400 or 422 if the file is missing/invalid, 
+  if timestamp is negative, or if timestamp exceeds the video duration.         
+  Add pytest tests covering valid thumbnail extraction and all error cases. Do  
+  not modify practice1 or first_seminar.                                        
+
+  Listed 1 directory, ran 3 shell commands · 1 failed (ctrl+o to expand)
+
+● The baseline passes: 105 tests. Next I'll add the service, route and tests.
+
+  Read 1 file, ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+● Bash(python - <<'E'
+      p='seminar2/README.md'; s=open(p).read()…)
+  ⎿  ....................
+        [100%]
+     20 passed in 5.89s
+     … +10 lines (ctrl+o to expand)
+  ⎿  Updated seminar2/README.md +5
+      18  | POST | `/motion-vectors` | Returns the video (MP4, H.264, aud
+          io copied) with a 16x16 macroblock grid and its motion vectors
+          drawn as arrows. The grid is fixed: it does not show the real p
+          artitions. Only H.264, MPEG-4 and MPEG-2 videos; other codecs →
+           400. |
+      19  | POST | `/histogram` | Returns the video (MP4, H.264, audio co
+          pied) with its real-time YUV histogram on the right: three sepa
+          rate plots, from top to bottom Y, U and V. The output is wider
+          than the input by half of its height (1920x1080 → 2460x1080). I
+          mages, text and audio-only files → 400. |
+      20  | POST | `/gop` | Returns JSON with the type (`I`, `P`, `B`) an
+          d size in bytes of every video frame, in display order, plus th
+          e number of frames and average size of each type (`null` if the
+          re are none) and the total size of the video frames (no audio o
+          r container). Images, text and audio-only files → 400. |
+      21 +| POST | `/thumbnail` | Returns one frame of the video as a JPE
+         +G with the video's size. `timestamp` = position in seconds (def
+         +ault 1.0). Negative, non-numeric or after the end of the video 
+         +track → 422. Images, text and audio-only files → 400. |        
+      22 
+      23  ```bash
+      24  curl http://localhost:8000/health
+     ...
+      53  # type and size of every frame (GOP)
+      54  curl -X POST http://localhost:8000/gop \
+      55    -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4"
+      56 +# frame at second 10 as JPEG                                   
+      57 +curl -X POST http://localhost:8000/thumbnail \                 
+      58 +  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" \   
+      59 +  -F timestamp=10 -o bbb_thumbnail.jpg                         
+      60  ```
+      61 
+      62  ## GOP experiment (exercise 9)
+  ⎿  Updated seminar2/PROMPTS.md +32
+      378  - Experiment: 1080p clip of 5 s (150 frames), cut without loss
+            from `bbb_20s.mp4` (seconds 5 to 10) because there was no
+      379    5 s clip in Drive. The script calls the endpoint with FastAP
+           I's `TestClient`. Results:
+      380    `screenshots/ex9_gop_comparison.json` and `screenshots/ex9_g
+           op_chart.png`.
+      381 +                                                              
+      382 +## Exercise 10 - Prompt battle: thumbnail (`POST /thumbnail`) 
+      383 +                                                              
+      384 +**Prompt**                                                    
+      385 +> Exercise 10 of the seminar (Prompt battle): Create a new end
+          +point `POST /thumbnail` that receives a video file and an opti
+          +onal `timestamp` parameter in seconds (default: `1.0`), extrac
+          +ts that single frame as a JPEG image using FFmpeg, and returns
+          + the image (or file response/metadata).                       
+      386 +> Follow our existing project structure: put the route logic i
+          +n `app/`, the FFmpeg processing logic in `services/`, and unit
+          +/integration tests in `tests/`.                               
+      387 +> Handle errors cleanly: return HTTP 400 or 422 if the file is
+          + missing/invalid, if `timestamp` is negative, or if `timestamp
+          +` exceeds the video duration.                                 
+      388 +> Add `pytest` tests covering valid thumbnail extraction and a
+          +ll error cases. Do not modify `practice1` or `first_seminar`. 
+      389 +                                                              
+      390 +**FFmpeg command**                                            
+      391 +```bash                                                       
+      392 +ffmpeg -y -hide_banner -ss 10.000000 -i input.mp4 -map 0:V:0 -
+          +frames:v 1 -c:v mjpeg -q:v 2 -f image2 -update 1 output.jpg   
+      393 +```                                                           
+      394 +                                                              
+      395 +**What the agent did**                                        
+      396 +- `services/thumbnail.py`: `extract_thumbnail` checks the time
+          +stamp against the duration of the video track and extracts    
+      397 +  the frame. It reuses `check_is_video` (exercise 8) and `get_
+          +video_info` (exercise 4).                                     
+      398 +- `app/main.py`: `POST /thumbnail` returns the JPEG. Timestamp
+          + out of range -> 422, file that is not a video -> 400.        
+      399 +- `tests/test_thumbnail.py`: 20 tests (right frame at each sec
+          +ond, default value, end of the video, and errors).            
+      400 +                                                              
+      401 +**Good to know**                                              
+      402 +- No frame starts after the last one, so FFmpeg writes nothing
+          + there. For timestamps at the very end (including exactly     
+      403 +  the duration), the endpoint returns the last frame.         
+      404 +- The default (1.0 s) also returns 422 if the video is shorter
+          + than 1 second.                                               
+      405 +                                                              
+      406 +**What we had to fix by hand**                                
+      407 +- _To be completed by the team._                              
+      408 +                                                              
+      409 +**How it was verified**                                       
+      410 +- All of `seminar2/tests` -> 125 passed (20 new + 105 existing
+          +, run by the agent in two parts).                             
+      411 +- Run by the agent through the HTTP API (uvicorn + curl): `bbb
+          +_20s.mp4` at 10 s -> HTTP 200 and a 1920x1080 JPEG. Also      
+      412 +  MP4, MKV and WebM synthetic videos at 23.98, 29.97 and 60 fp
+          +s, at 0 s, 1 s and exactly their duration -> all HTTP 200.    
+
+● POST /thumbnail now works: you upload a video with an optional timestamp
+  (default 1.0), and it returns that frame as a full-size JPEG. All 125 tests
+  pass, 20 of them new. I also ran it on bbb_20s.mp4 at 10 s through a real
+  server and got the correct 1920x1080 frame.
+
+  Code
+  - Processing: the FFmpeg logic is in services/thumbnail.py, and it reuses your
+    existing video checks from exercises 4 and 8.
+  - Route: it is in app/main.py. timestamp is a form field, like the options in
+    your other endpoints.
+  - Tests: tests/test_thumbnail.py uses a red, green and blue video to check
+    that the frame comes from the right second, not just that a JPEG comes back.
+
+  Errors
+
+  ┌────────────────────────────────────────────────────────────────┬────────┐
+  │                              Case                              │ Status │
+  ├────────────────────────────────────────────────────────────────┼────────┤
+  │ Missing file                                                   │ 422    │
+  ├────────────────────────────────────────────────────────────────┼────────┤
+  │ timestamp negative, not a number, or past the end of the video │ 422    │
+  ├────────────────────────────────────────────────────────────────┼────────┤
+  │ Empty or fake file, text, image, or audio-only file            │ 400    │
+  └────────────────────────────────────────────────────────────────┴────────┘
+
+  Behaviours to know about
+  - End of the video: a timestamp equal to the duration returns the last frame.
+    FFmpeg writes nothing at that point, so I handled it explicitly.
+  - Longer audio: the limit is the length of the video track, even if the audio
+    lasts longer.
+  - Very short videos: a video shorter than 1 second returns 422 if you don't
+    send a timestamp, because the 1.0 default is already past the end.
+
+  I also updated README.md and PROMPTS.md. In PROMPTS.md, the "What we had to
+  fix by hand" part of exercise 10 is left for you to fill in. You still need to
+  export the agent log and add a screenshot for this exercise. I haven't
+  committed anything, and practice1 and first_seminar are untouched.
+
+✻ Crunched for 2m 54s · done 6:24 PM
