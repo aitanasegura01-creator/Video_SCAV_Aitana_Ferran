@@ -16,6 +16,7 @@ Run: `cd seminar2 && uvicorn app.main:app --reload` · Tests: `pytest seminar2/t
 | POST | `/bbb-container` | Cuts the first `duration` seconds (default 20, 1–600, anything else → 422) and returns one MP4 with 4 tracks: the original video (copied) + AAC mono + MP3 stereo 96 kb/s + AC3, all encoded from the first audio track. The audio is first exported to three temporary files (`.aac`, `.mp3`, `.ac3`), which are then packaged with the video. |
 | POST | `/tracks` | Returns JSON with the number of tracks of an MP4 (`track_count`) and the `index`, `codec_type` and `codec_name` of each one. Files that are not MP4/MOV → 400. |
 | POST | `/motion-vectors` | Returns the video (MP4, H.264, audio copied) with a 16x16 macroblock grid and its motion vectors drawn as arrows. The grid is fixed: it does not show the real partitions. Only H.264, MPEG-4 and MPEG-2 videos; other codecs → 400. |
+| POST | `/histogram` | Returns the video (MP4, H.264, audio copied) with its real-time YUV histogram on the right: three separate plots, from top to bottom Y, U and V. The output is wider than the input by half of its height (1920x1080 → 2460x1080). Images, text and audio-only files → 400. |
 
 ```bash
 curl http://localhost:8000/health
@@ -44,4 +45,7 @@ curl -X POST http://localhost:8000/tracks -F "video=@bbb_container.mp4"
 # macroblock grid and motion vectors
 curl -X POST http://localhost:8000/motion-vectors \
   -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" -o bbb_motion_vectors.mp4
+# YUV histogram next to the video
+curl -X POST http://localhost:8000/histogram \
+  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" -o bbb_histogram.mp4
 ```

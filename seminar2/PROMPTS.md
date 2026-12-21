@@ -274,3 +274,50 @@ ffmpeg -y -hide_banner -flags2 +export_mvs -i input.mp4 -map 0:v:0 -map 0:a? \
   no 5 s clip in Drive: HTTP 200, 10.4 MB, 152 frames, AC3 audio kept, and it decodes without errors.
 - Frames taken from that output: `screenshots/ex7_frame1.png` (0 s, I-frame: only the grid), `ex7_frame2.png` (2.5 s)
   and `ex7_frame3.png` (3 s), both with arrows on the moving rabbit.
+
+---
+
+## Exercise 8 - YUV histogram (`POST /histogram`)
+
+**Prompt**
+> Exercise 8 of the seminar (YUV histogram): Create an endpoint that receives a video and outputs a video showing the real-time YUV histogram alongside (or overlaid on) the original video, with the Y, U, and V components clearly separated.
+> Use FFmpeg's `histogram` filter (`-vf "split=2[a][b];[b]histogram=display_mode=stack[h];[a][h]hstack"` or a clean overlay/parade layout) and follow our existing project structure (put the endpoint route in `app/` and the FFmpeg processing logic in `services/`).
+> Run this endpoint on our 5s Big Buck Bunny clip and save a representative frame as PNG in `seminar2/screenshots/ex8_histogram.png`.
+> Add `pytest` tests verifying valid video output generation (checking that the output file exists, is a valid non-empty video stream, and has expected dimensions) and error handling (returning HTTP 400 or 422 for missing, invalid, or non-video files).
+> Update `PROMPTS.md` with this prompt. Do not touch `practice1` or `first_seminar`.
+
+**FFmpeg command** (`drawtext` filters for the Y, U and V labels omitted)
+```bash
+ffmpeg -y -hide_banner -i input.mp4 -filter_complex "
+  [0:V:0]pad=ceil(iw/2)*2:ceil(ih/2)*2,split=2[video][copy];
+  [copy]format=yuv420p|yuv422p|yuv444p|yuvj420p|yuvj422p|yuvj444p,histogram=display_mode=stack:colors_mode=coloronblack[hist];
+  [hist][video]scale2ref=w=trunc(ih/4)*2:h=ih:flags=area[panel][original];
+  [original][panel]hstack,format=yuv420p[out]" \
+  -map "[out]" -map 0:a? -c:v libx264 -preset veryfast -crf 18 -c:a copy -movflags +faststart output.mp4
+```
+
+**What the agent did**
+- `services/histogram.py`: `draw_histogram` runs the command and `check_is_video` rejects files that are not videos.
+- `app/main.py`: `POST /histogram` returns the MP4.
+- Changes to the filter suggested in the prompt: the histogram is a fixed 256x636 image and `hstack` needs equal
+  heights, so the panel is scaled to the video height. It also adds colors and Y/U/V labels.
+- FFmpeg opens images and `.txt` files as if they were videos, so they are rejected with 400 (also MP3 cover images).
+- `tests/test_histogram.py`: 14 tests (valid output and dimensions, bars at the right Y, U and V levels for a red and
+  a blue video, other pixel formats, odd dimensions, and errors: missing, empty, text, image and audio-only files).
+- The first version scaled the panel with `flags=neighbor`. The red/blue test failed because thin bars disappeared in
+  small videos; the agent fixed it with `flags=area`.
+
+**Limitations**
+- Each plot is scaled to its own maximum, so the heights cannot be compared between Y, U and V.
+- In videos less than about 512 pixels high the panel has fewer than 256 columns, so neighbouring levels are merged.
+- The labels need a system font (Colab has one).
+
+**What we had to fix by hand**
+- Almost on the first try: 95 pytest tests pass (including 14 new ones), though the agent had to fix two issues during implementation. First, because hstack requires both inputs to have the same height and FFmpeg's histogram filter outputs a fixed 256x636 resolution, the agent scaled the histogram panel to match the input video's height. Second, on small test videos, downscaling the panel caused thin histogram bars to disappear; a test using solid red and blue frames caught this bug, and the agent fixed the scaling behavior. In seminar2/screenshots/ex8_histogram.png, I verified that the original video appears on the left alongside three color-coded stacked graphs for the Y, U, and V channels on the right. As a limitation, each channel graph is normalized to its own local maximum, so bar heights cannot be directly compared across Y, U, and V.
+
+**How it was verified**
+- All of `seminar2/tests` -> 95 passed (14 new + 81 existing, run by the agent in separate parts).
+- Run by the agent through the HTTP API (uvicorn + curl) with a 1080p clip of 5 s, cut from `bbb_20s.mp4` (seconds 5
+  to 10) because there was no 5 s clip in Drive: HTTP 200, 2.2 MB, 2460x1080, 150 frames, AC3 audio kept, and it
+  decodes without errors.
+- Frame at 2.5 s of that output: `screenshots/ex8_histogram.png`, with the three plots separated and labelled.
