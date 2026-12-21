@@ -10,6 +10,8 @@ Run: `cd seminar2 && uvicorn app.main:app --reload` · Tests: `pytest seminar2/t
 |---|---|---|
 | GET | `/health` | Health check → `{"status": "ok"}` |
 | POST | `/resolution` | Rescales an uploaded video. Give `width`, `height` or both (even, 1–7680); if only one is given the other keeps the aspect ratio (rounded to even). Neither → 422. Returns MP4 (H.264) with **all** audio tracks copied. |
+| POST | `/chroma` | Changes the chroma subsampling. `subsampling` = `4:4:4`, `4:2:2` or `4:2:0` (anything else → 422). Returns MP4 (H.264) with all audio tracks copied. |
+| POST | `/chroma/compare` | Generates the three versions and returns JSON with the size of each one (bytes and MB = 10^6 bytes) and the % difference relative to the original. |
 
 ```bash
 curl http://localhost:8000/health
@@ -20,4 +22,10 @@ curl -X POST http://localhost:8000/resolution \
 curl -X POST http://localhost:8000/resolution \
   -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" \
   -F width=640 -o bbb_w640.mp4
+# chroma subsampling: one version, or the size comparison of the three
+curl -X POST http://localhost:8000/chroma \
+  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" \
+  -F subsampling=4:2:2 -o bbb_yuv422p.mp4
+curl -X POST http://localhost:8000/chroma/compare \
+  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4"
 ```
