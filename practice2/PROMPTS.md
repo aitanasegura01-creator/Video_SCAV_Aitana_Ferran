@@ -36,7 +36,7 @@ The agent improved our setup by rewriting AI_CONTEXT.md, creating the /new-endpo
 - Created `tests/test_codecs.py` and `README.md`.
 
 **Our review and fixes**
-
+We built GET /codecs using the /new-endpoint slash command created during setup, which generated services/codecs.py, the FastAPI route, and the evidence/ex1_codecs.txt output. However, we had to fix a few metadata leftovers: the agent mislabeled the task as "Exercise 2" and left the API title as "Seminar 2." While it updated those when prompted, we needed a second follow-up request to get the API description and docstrings properly updated as well.
 
 **How it was verified**
 - Tests: each available encoder really encodes a 1 s clip, checked with ffprobe. A build without
@@ -446,7 +446,7 @@ The refactoring improved overall modularity and reduced code size and complexity
   times and the dates come from the logs and the commits.
 
 **Our review and fixes**
-_(To be filled in by the team.)_
+We read through the evaluation and checked its main citations and figures against the repository records, correcting one detail to clarify that Gemini's code review is indeed saved in PR #10. The agent performed particularly well by explicitly stating "no evidence found" whenever a claim lacked supporting logs, and by fact-checking our own numbers—noting that out of 254 total tests, 129 were newly added in Practice 2, and refining the nuance around Apple's bitrate guidelines. We also explicitly noted that the hours saved represent an informed estimate rather than an exact measurement.
 
 **How it was verified**
 - The figures were compared with the logs, the evidence files and `git show --shortstat`.
