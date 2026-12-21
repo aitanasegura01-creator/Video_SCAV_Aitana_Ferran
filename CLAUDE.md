@@ -1,1 +1,1 @@
-@seminar2/AI_CONTEXT.md
+@practice2/AI_CONTEXT.md

@@ -1,0 +1,8 @@
+[flake8]
+# PEP8 allows up to 99 characters when the team agrees on it.
+max-line-length = 99
+# E203 conflicts with the PEP 8 slice spacing used by formatters.
+extend-ignore = E203
+# Tests add practice2/ to sys.path before importing the app (E402).
+per-file-ignores =
+    tests/*:E402

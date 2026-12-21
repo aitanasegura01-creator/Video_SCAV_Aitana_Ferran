@@ -32,3 +32,19 @@ venv/
 *.yuv
 .pytest_cache/
 __pycache__/
+
+# --- Practice 2: more media formats (codecs and HLS segments) ---
+*.webm
+*.ts
+*.m4s
+*.m4v
+*.m4a
+*.ivf
+*.obu
+*.h264
+*.h265
+*.264
+*.265
+*.hevc
+*.ogg
+*.opus
