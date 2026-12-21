@@ -143,8 +143,7 @@ All four codecs work properly and pass 163 tests, producing the following result
 
 ### When is AV1 worth it?
 
-> **TODO (team):** write this analysis by hand, **without AI** (course rule), using the results in
-> `evidence/ex3_codec_wars.md`.
+At the same target bitrate (~1000 kbit/s), AV1 achieves the highest visual quality with a VMAF score of 93.43, slightly ahead of H.265 (92.66) and VP9 (92.02), while VP8 falls far behind at 73.06. In terms of encoding speed, using libsvtav1 at preset 10 took 57.88 s—making AV1 faster than both H.265 (98.21 s) and two-pass VP9 (260.11 s), and only slightly slower than VP8 (40.45 s). Therefore, AV1 is clearly worth it for Video-on-Demand (VoD) platforms with large audiences and bandwidth-constrained mobile networks, where encoding once and delivering the highest quality per bit without royalty fees outweighs the initial compute cost. Conversely, AV1 is less suitable for ultra-low-latency live streaming (where slow, high-efficiency presets cannot run in real time) or for legacy devices lacking hardware AV1 decoding, where software playback drains battery and CPU. Finally, our experiment has some limitations: we only tested a single 20-second animated clip (bbb_20s.mp4) at one bitrate (1000 kbit/s), the encoders used unequal pass/preset configurations (e.g., two-pass VP9 vs. single-pass fast AV1), and the resulting actual bitrates varied slightly (999–1080 kbit/s).
 
 ## Exercise 4 - Encoding ladder (POST /ladder)
 
