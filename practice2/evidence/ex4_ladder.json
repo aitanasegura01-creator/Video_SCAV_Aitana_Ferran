@@ -1,0 +1,40 @@
+{
+    "renditions": [
+        {
+            "name": "1080p",
+            "width": 1920,
+            "height": 1080,
+            "target_bitrate_kbps": 4500,
+            "maxrate_kbps": 4815,
+            "size_bytes": 11776952,
+            "path": "/tmp/p2_ladder_o6bb6qcg/1080p.mp4"
+        },
+        {
+            "name": "720p",
+            "width": 1280,
+            "height": 720,
+            "target_bitrate_kbps": 2500,
+            "maxrate_kbps": 2675,
+            "size_bytes": 6703572,
+            "path": "/tmp/p2_ladder_o6bb6qcg/720p.mp4"
+        },
+        {
+            "name": "480p",
+            "width": 854,
+            "height": 480,
+            "target_bitrate_kbps": 1000,
+            "maxrate_kbps": 1070,
+            "size_bytes": 2855769,
+            "path": "/tmp/p2_ladder_o6bb6qcg/480p.mp4"
+        },
+        {
+            "name": "360p",
+            "width": 640,
+            "height": 360,
+            "target_bitrate_kbps": 600,
+            "maxrate_kbps": 642,
+            "size_bytes": 1837124,
+            "path": "/tmp/p2_ladder_o6bb6qcg/360p.mp4"
+        }
+    ]
+}

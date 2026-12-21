@@ -15,7 +15,7 @@ if str(PRACTICE2_ROOT) not in sys.path:
     sys.path.insert(0, str(PRACTICE2_ROOT))
 
 from app.main import app
-from services.codecs import CODEC_CONFIGS
+from services.codecs import TARGET_CODECS
 from services.ffmpeg import probe_json, run_ffmpeg
 from services import transcode as transcode_module
 from services.transcode import transcode
@@ -194,13 +194,13 @@ def test_convert_image_or_audio_returns_400(
 
 def test_transcode_unknown_codec_raises(sample_video: Path, tmp_path: Path) -> None:
     """The service rejects unknown codecs by itself (exercises 3 and 4 call it directly)."""
-    with pytest.raises(ValueError, match="h264"):
-        transcode(str(sample_video), str(tmp_path / "out.mp4"), "h264")
+    with pytest.raises(ValueError, match="mpeg2"):
+        transcode(str(sample_video), str(tmp_path / "out.mp4"), "mpeg2")
 
 
 def test_configs_match_the_api_codecs() -> None:
-    """The codecs accepted by /convert are the ones that have a configuration."""
-    assert set(CODEC_CONFIGS) == set(EXPECTED)
+    """The codecs accepted by /convert are the target ones (H.264 is only for the ladder)."""
+    assert set(TARGET_CODECS) == set(EXPECTED)
 
 
 @pytest.mark.parametrize("codec", EXPECTED)
@@ -249,6 +249,8 @@ def test_transcode_rate_options_in_the_command(
     ("vp9", {"two_pass": True}),
     ("h265", {"bitrate": 1000, "two_pass": True}),
     ("av1", {"bitrate": 1000, "two_pass": True}),
+    ("vp9", {"keyframe_interval": 4}),
+    ("h264", {"keyframe_interval": 0}),
 ])
 def test_transcode_incompatible_options_raise(
     codec: str, options: dict[str, Any], sample_video: Path, tmp_path: Path

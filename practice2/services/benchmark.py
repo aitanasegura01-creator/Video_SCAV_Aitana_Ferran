@@ -5,7 +5,7 @@ import tempfile
 import time
 from typing import Any
 
-from services.codecs import CODEC_CONFIGS
+from services.codecs import CODEC_CONFIGS, TARGET_CODECS
 from services.ffmpeg import probe_json
 from services.transcode import transcode
 from services.video_info import get_video_info
@@ -79,4 +79,4 @@ def benchmark_codec(input_path: str, codec: str, bitrate: int) -> dict[str, Any]
 
 def run_benchmark(input_path: str, bitrate: int) -> list[dict[str, Any]]:
     """Benchmark all the target codecs, one at a time so they do not share the CPU."""
-    return [benchmark_codec(input_path, codec, bitrate) for codec in CODEC_CONFIGS]
+    return [benchmark_codec(input_path, codec, bitrate) for codec in TARGET_CODECS]
