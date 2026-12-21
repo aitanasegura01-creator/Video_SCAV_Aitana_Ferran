@@ -1,6 +1,6 @@
  ▐▛███▛█   Claude Code v2.1.354
 ▝▜██████▀  Opus 5.6 with medium effort · Claude Pro
- ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran/practice2
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran
 
   ✉ You've got mail · a letter from the Claude Code team · /letter to open
 
@@ -19,7 +19,7 @@ available in this FFmpeg build.
      $(ls tests/test_*.py | awk 'NR % 2 == 1') > "$out/a.txt" 2>&1
      [2]+  Done                    python -m pytest -q -p no:cacheprovider
      … +36 lines (ctrl+o to expand)
-  ⎿  Created services/codecs.py +35
+  ⎿  Created practice2/services/codecs.py +35
        1 +"""Target codecs of Practice 2 and the FFmpeg encoder used for 
          +each one."""                                                   
        2 +                                                               
@@ -64,7 +64,7 @@ available in this FFmpeg build.
          +er in available}                                               
       34 +        for codec, encoder in CODEC_ENCODERS.items()           
       35 +    ]                                                          
-  ⎿  Updated app/main.py +10
+  ⎿  Updated practice2/app/main.py +10
       10  from starlette.background import BackgroundTask
       11 
       12  from services.chroma import PIXEL_FORMATS, change_chroma, compa
@@ -92,7 +92,7 @@ available in this FFmpeg build.
       53      """Save an uploaded file inside ``workdir`` and return its 
           path.
       54 
-  ⎿  Created tests/test_codecs.py +83
+  ⎿  Created practice2/tests/test_codecs.py +83
        1 +"""Tests for the GET /codecs endpoint (target codecs and their 
          +encoders)."""                                                  
        2 +                                                               
@@ -150,7 +150,7 @@ available in this FFmpeg build.
      HTTP/1.1 200 OK
      date: Mon, 21 Dec 2026 20:21:43 GMT
      … +67 lines (ctrl+o to expand)
-  ⎿  Created README.md +24
+  ⎿  Created practice2/README.md +24
        1 +# Practice 2 – Codec Wars                                      
        2 +                                                               
        3 +Multi-codec video converter and streaming backend (FastAPI + FF
@@ -178,7 +178,7 @@ available in this FFmpeg build.
       22 +  ```bash                                                      
       23 +  curl http://localhost:8000/codecs                            
       24 +  ```                                                          
-  ⎿  Updated PROMPTS.md +21
+  ⎿  Updated practice2/PROMPTS.md +21
       22 
       23  **How it was verified**
       24  - The commands inside `verify.md` were run: tests, PEP8 and sta
@@ -212,7 +212,7 @@ available in this FFmpeg build.
       44 +- Full suite (132 tests passed) and flake8 without problems.   
       45 +- Real call to the running API, saved in `evidence/ex2_codecs.t
          +xt`.                                                           
-  ⎿  Created evidence/ex2_codecs.txt +14
+  ⎿  Created practice2/evidence/ex2_codecs.txt +14
        1 +$ curl -s -i http://localhost:8000/codecs                      
        2 +HTTP/1.1 200 OK                                                
        3 +date: Mon, 21 Dec 2026 20:21:43 GMT                            
@@ -296,7 +296,7 @@ available in this FFmpeg build.
      Practice 2 - Codec Wars API
      [1]-  Done                    python -m pytest -q -p no:cacheprovider
      … +42 lines (ctrl+o to expand)
-  ⎿  Deleted evidence/ex2_codecs.txt -14
+  ⎿  Deleted practice2/evidence/ex2_codecs.txt -14
        1 -$ curl -s -i http://localhost:8000/codecs                      
        2 -HTTP/1.1 200 OK                                                
        3 -date: Mon, 21 Dec 2026 20:21:43 GMT                            
@@ -316,7 +316,7 @@ available in this FFmpeg build.
       12 - V....D libx265              libx265 H.265 / HEVC (codec hevc) 
       13 - V....D libvpx               libvpx VP8 (codec vp8)            
       14 - V....D libvpx-vp9           libvpx VP9 (codec vp9)            
-  ⎿  Created evidence/ex1_codecs.txt +14
+  ⎿  Created practice2/evidence/ex1_codecs.txt +14
        1 +$ curl -s -i http://localhost:8000/codecs                      
        2 +HTTP/1.1 200 OK                                                
        3 +date: Mon, 21 Dec 2026 20:21:43 GMT                            
@@ -336,7 +336,7 @@ available in this FFmpeg build.
       12 + V....D libx265              libx265 H.265 / HEVC (codec hevc) 
       13 + V....D libvpx               libvpx VP8 (codec vp8)            
       14 + V....D libvpx-vp9           libvpx VP9 (codec vp9)            
-  ⎿  Updated PROMPTS.md +2 -2
+  ⎿  Updated practice2/PROMPTS.md +2 -2
       23  **How it was verified**
       24  - The commands inside `verify.md` were run: tests, PEP8 and sta
           ged files check.
@@ -357,7 +357,7 @@ available in this FFmpeg build.
          -xt`.                                                           
       45 +- Real call to the running API, saved in `evidence/ex1_codecs.t
          +xt`.                                                           
-  ⎿  Updated app/main.py +1 -1
+  ⎿  Updated practice2/app/main.py +1 -1
       22  from services.video_info import get_video_info
       23 
       24  app = FastAPI(
@@ -390,3 +390,292 @@ available in this FFmpeg build.
   setup entry and this one), and export this conversation to agent_logs/.
 
 ✻ Crunched for 53s · done 8:23 PM
+
+❯ /export practice2/agent_logs/p2_ex1_task_log.txt                              
+  ⎿  Conversation exported to /content/Video_SCAV_Aitana_Ferran/practice2/practi
+     ce2/agent_logs/p2_ex1_task_log.txt
+
+❯ commit this including the agent log, push the branch and merge it into main   
+  with --no-ff, then push main                                                  
+
+● The export landed in a nested practice2/practice2/agent_logs/. I'll move it to
+  the intended folder, then check the log for private data, run the /verify
+  checks and look at the remote before committing.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran
+      find practice2/practice2…)
+  ⎿  practice2/practice2
+     practice2/practice2/agent_logs
+     practice2/practice2/agent_logs/p2_ex1_task_log.txt
+     … +75 lines (ctrl+o to expand)
+  ⎿  Deleted practice2/practice2/agent_logs/p2_ex1_task_log.txt -392
+        1 - ▐▛███▛█   Claude Code v2.1.354                               
+        2 -▝▜██████▀  Opus 5.6 with medium effort · Claude Pro           
+        3 - ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran/practice2        
+        4 -                                                              
+        5 -  ✉ You've got mail · a letter from the Claude Code team · /le
+          -tter to open                                                  
+        6 -                                                              
+        7 -❯ /new-endpoint GET /codecs: return the four target codecs of 
+          -Practice 2 (vp8,                                              
+        8 -vp9, h265, av1), the FFmpeg encoder used for each one and whet
+          -her it is                                                     
+        9 -available in this FFmpeg build.                               
+          -                                                              
+       10 -                                                              
+       11 -  Ran 2 shell commands (ctrl+o to expand)                     
+       12 -                                                              
+       13 -● The service will reuse run_ffmpeg and FFmpegError. No upload
+          - or temp folder is                                            
+       14 -  needed because this endpoint has no input file.             
+       15 -                                                              
+       16 -● Bash(cd /content/Video_SCAV_Aitana_Ferran/practice2         
+       17 -      cat > services/codecs.py <<'E'…)                        
+       18 -  ⎿  [1]-  Done                    python -m pytest -q -p no:c
+          -acheprovider                                                  
+       19 -     $(ls tests/test_*.py | awk 'NR % 2 == 1') > "$out/a.txt" 
+          -2>&1                                                          
+       20 -     [2]+  Done                    python -m pytest -q -p no:c
+          -acheprovider                                                  
+       21 -     … +36 lines (ctrl+o to expand)                           
+       22 -  ⎿  Created services/codecs.py +35                           
+       23 -       1 +"""Target codecs of Practice 2 and the FFmpeg encode
+          -r used for                                                    
+       24 -         +each one."""                                        
+          -                                                              
+       25 -       2 +                                                    
+          -                                                              
+       26 -       3 +from typing import Any                              
+          -                                                              
+       27 -       4 +                                                    
+          -                                                              
+       28 -       5 +from services.ffmpeg import run_ffmpeg              
+          -                                                              
+       29 -       6 +                                                    
+          -                                                              
+       30 -       7 +# Codec name used by the API -> FFmpeg encoder.     
+          -                                                              
+       31 -       8 +# AV1 uses SVT-AV1 because it is much faster than th
+          -e reference                                                   
+       32 -         + encoder (libaom-av1).                              
+          -                                                              
+       33 -       9 +CODEC_ENCODERS: dict[str, str] = {                  
+          -                                                              
+       34 -      10 +    "vp8": "libvpx",                                
+          -                                                              
+       35 -      11 +    "vp9": "libvpx-vp9",                            
+          -                                                              
+       36 -      12 +    "h265": "libx265",                              
+          -                                                              
+       37 -      13 +    "av1": "libsvtav1",                             
+          -                                                              
+       38 -      14 +}                                                   
+          -                                                              
+       39 -      15 +                                                    
+          -                                                              
+       40 -      16 +                                                    
+          -                                                              
+     … +353 lines (ctrl+o to expand)
+  ⎿  Created practice2/agent_logs/p2_ex1_task_log.txt +392
+        1 + ▐▛███▛█   Claude Code v2.1.354                               
+        2 +▝▜██████▀  Opus 5.6 with medium effort · Claude Pro           
+        3 + ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran/practice2        
+        4 +                                                              
+        5 +  ✉ You've got mail · a letter from the Claude Code team · /le
+          +tter to open                                                  
+        6 +                                                              
+        7 +❯ /new-endpoint GET /codecs: return the four target codecs of 
+          +Practice 2 (vp8,                                              
+        8 +vp9, h265, av1), the FFmpeg encoder used for each one and whet
+          +her it is                                                     
+        9 +available in this FFmpeg build.                               
+          +                                                              
+       10 +                                                              
+       11 +  Ran 2 shell commands (ctrl+o to expand)                     
+       12 +                                                              
+       13 +● The service will reuse run_ffmpeg and FFmpegError. No upload
+          + or temp folder is                                            
+       14 +  needed because this endpoint has no input file.             
+       15 +                                                              
+       16 +● Bash(cd /content/Video_SCAV_Aitana_Ferran/practice2         
+       17 +      cat > services/codecs.py <<'E'…)                        
+       18 +  ⎿  [1]-  Done                    python -m pytest -q -p no:c
+          +acheprovider                                                  
+       19 +     $(ls tests/test_*.py | awk 'NR % 2 == 1') > "$out/a.txt" 
+          +2>&1                                                          
+       20 +     [2]+  Done                    python -m pytest -q -p no:c
+          +acheprovider                                                  
+       21 +     … +36 lines (ctrl+o to expand)                           
+       22 +  ⎿  Created services/codecs.py +35                           
+       23 +       1 +"""Target codecs of Practice 2 and the FFmpeg encode
+          +r used for                                                    
+       24 +         +each one."""                                        
+          +                                                              
+       25 +       2 +                                                    
+          +                                                              
+       26 +       3 +from typing import Any                              
+          +                                                              
+       27 +       4 +                                                    
+          +                                                              
+       28 +       5 +from services.ffmpeg import run_ffmpeg              
+          +                                                              
+       29 +       6 +                                                    
+          +                                                              
+       30 +       7 +# Codec name used by the API -> FFmpeg encoder.     
+          +                                                              
+       31 +       8 +# AV1 uses SVT-AV1 because it is much faster than th
+          +e reference                                                   
+       32 +         + encoder (libaom-av1).                              
+          +                                                              
+       33 +       9 +CODEC_ENCODERS: dict[str, str] = {                  
+          +                                                              
+       34 +      10 +    "vp8": "libvpx",                                
+          +                                                              
+       35 +      11 +    "vp9": "libvpx-vp9",                            
+          +                                                              
+       36 +      12 +    "h265": "libx265",                              
+          +                                                              
+       37 +      13 +    "av1": "libsvtav1",                             
+          +                                                              
+       38 +      14 +}                                                   
+          +                                                              
+       39 +      15 +                                                    
+          +                                                              
+       40 +      16 +                                                    
+          +                                                              
+     … +353 lines (ctrl+o to expand)
+  ⎿  (timeout 10m)
+
+● Everything passes, the log contains no private data, and main matches the
+  remote. Now I'll commit, push and merge.
+
+  Pushed to p2-ex1-setup, merged p2-ex1-setup (ctrl+o to expand)
+
+● The work is committed, p2-ex1-setup is pushed and merged into main with
+  --no-ff, and main is pushed. Local main and origin/main are both at cb8d382,
+  and you are now on main.
+
+  - Commit: 4b2264d, feat(practice2): add GET /codecs endpoint (ex1 first task)
+  - Merge: cb8d382, Merge p2-ex1-setup: agent setup and GET /codecs. It also
+    brings in your earlier Exercise 1 setup commit, ccfa219.
+  - Checks before committing: 132 tests passed, PEP8 was clean and no video
+    files were staged.
+
+  Agent log: the export had landed in practice2/practice2/agent_logs/, because
+  the session was inside practice2/ when you ran it. I moved it to
+  practice2/agent_logs/p2_ex1_task_log.txt and removed the empty folders. I
+  found no emails, tokens or passwords in it. It ends before this commit and
+  merge step.
+
+  Still to do: "Our review and fixes" is still a placeholder in both Exercise 1
+  entries of PROMPTS.md, and that is now on main.
+
+✻ Cogitated for 1m 4s · done 8:24 PM
+
+❯ The exported logs ended up in practice2/practice2/agent_logs/. Move them to   
+  practice2/agent_logs/ and delete the extra practice2/practice2 folder. Also   
+  update the API description and the "Seminar 2 API" docstrings in app/main.py  
+  and tests/test_api.py to Practice 2.                                          
+
+● I moved one log out of that folder before the last commit, so I'll check what
+  is there now.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The folder is already gone and both logs are in place, so only the text needs
+  changing.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/practice2
+      sed -i '1s/.*/"""Practice 2 (Codec Wars) API: HTTP endpoints, with FFmpeg
+      in the backend."""/; s/    description=…)
+  ⎿  diff --git a/practice2/app/main.py b/practice2/app/main.py
+     index 567b73b..efca2ab 100644
+     --- a/practice2/app/main.py
+     … +37 lines (ctrl+o to expand)
+  ⎿  Updated practice2/app/main.py +2 -2
+      1 -"""Seminar 2 API: MPEG-4 lab endpoints (FFmpeg in the backend)."
+        -""                                                              
+      1 +"""Practice 2 (Codec Wars) API: HTTP endpoints, with FFmpeg in t
+        +he backend."""                                                  
+      2 
+      3  import shutil
+      4  import tempfile
+     ...
+      23 
+      24  app = FastAPI(
+      25      title="Practice 2 - Codec Wars API",
+      26 -    description="MPEG-4 lab: containers, GOP, motion vectors, h
+         -istograms...",                                                 
+      26 +    description="Multi-codec video converter and streaming back
+         +end (VP8, VP9, H.265, AV1).",                                  
+      27      version="1.0.0",
+      28  )
+      29 
+  ⎿  Updated practice2/tests/test_api.py +1 -1
+      1 -"""Tests for the Seminar 2 API."""                              
+      1 +"""Tests for the Practice 2 API."""                             
+      2 
+      3  from pathlib import Path
+      4  import sys
+  ⎿  (timeout 10m)
+
+● The API description and both docstrings now say Practice 2. The log folder
+  needed no work: I had already moved the task log and removed
+  practice2/practice2/ before the last commit.
+
+  - Logs: practice2/agent_logs/ has both p2_ex1_setup_log.txt and
+    p2_ex1_task_log.txt, and both are on main.
+  - app/main.py docstring: "Practice 2 (Codec Wars) API: HTTP endpoints, with
+    FFmpeg in the backend."
+  - API description in /docs: "Multi-codec video converter and streaming backend
+    (VP8, VP9, H.265, AV1)."
+  - tests/test_api.py docstring: "Tests for the Practice 2 API."
+
+  All 132 tests pass, PEP8 is clean and no video files are staged. The two
+  edited files are not committed, and you are on main. A possible message is
+  docs(practice2): update API description and docstrings.
+
+  Other Seminar 2 mentions: I left these because you didn't ask for them:
+  - The services/ffmpeg.py docstring says "Every FFmpeg/ffprobe call in Seminar
+    2".
+  - Ten inherited test files, including test_api.py, use a SEMINAR2_ROOT
+    variable and a comment about seminar2/. The path itself correctly points to
+    practice2/, so only the name is misleading.
+
+  For the next /export, the session is inside practice2/ again, so use
+  agent_logs/<name>.txt without the practice2/ prefix. Otherwise it will create
+  the nested folder again.
+
+✻ Churned for 58s · done 8:25 PM
+
+❯ commit this including the agent logs, push the branch and merge it into main  
+  with --no-ff, then push main                                                  
+
+● I'm on main, so I'll switch to p2-ex1-setup with the edits first. Then I'll
+  check for new logs and re-run the checks before committing.
+
+  Pushed to p2-ex1-setup, merged p2-ex1-setup, ran 1 shell command (ctrl+o to expand)
+
+● The changes are committed, p2-ex1-setup is pushed and merged into main with
+  --no-ff, and main is pushed. Local and remote main are both at 5f601e8.
+
+  - Commit: 11da131, docs(practice2): update API description and docstrings
+  - Merge: 5f601e8, Merge p2-ex1-setup: Practice 2 API description
+  - Checks before committing: 132 tests passed, PEP8 was clean and no video
+    files were staged.
+
+  Agent logs: this commit contains no log changes. Both logs were already on
+  main from the last merge, and I found no new export. p2_ex1_task_log.txt
+  therefore stops before the first commit and merge, and doesn't cover anything
+  after that. To include the rest, run this again and I'll commit the updated
+  file:
+
+  /export practice2/agent_logs/p2_ex1_task_log.txt
+
+  The session is back at the repo root, so that path will now go to the right
+  folder.
+
+  Still to do: "Our review and fixes" is still a placeholder in both Exercise 1
+  entries of PROMPTS.md.
+
+✻ Cogitated for 1m 0s · done 8:26 PM
