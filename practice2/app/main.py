@@ -1,5 +1,7 @@
 """Practice 2 (Codec Wars) API: HTTP endpoints, with FFmpeg in the backend."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 import mimetypes
 import shutil
 import tempfile
@@ -16,10 +18,11 @@ from starlette.background import BackgroundTask
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
 from services.codecs import CODEC_CONFIGS, get_codecs
 from services.container import build_container
-from services.ffmpeg import FFmpegError
+from services.ffmpeg import FFmpegError, StepCallback
 from services.gop import get_gop
-from services.histogram import draw_histogram
+from services.histogram import check_is_video, draw_histogram
 from services.hls import MASTER_PLAYLIST, build_hls
+from services.jobs import JobRunner, process_video
 from services.ladder import build_ladder
 from services.motion import draw_motion_vectors
 from services.resolution import change_resolution, get_resolution
@@ -28,7 +31,18 @@ from services.tracks import get_tracks
 from services.transcode import transcode
 from services.video_info import get_video_info
 
+jobs = JobRunner()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Stop the jobs, and their FFmpeg process, when the server stops."""
+    yield
+    jobs.stop()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Practice 2 - Codec Wars API",
     description="Multi-codec video converter and streaming backend (VP8, VP9, H.265, AV1).",
     version="1.0.0",
@@ -50,6 +64,10 @@ APP_DIR = Path(__file__).resolve().parent
 HLS_DIR = APP_DIR.parent / "hls_output"
 HLS_DIR.mkdir(exist_ok=True)  # StaticFiles needs it when the app starts
 
+# The files of POST /jobs (convert and ladder), one subfolder per job. Kept for the same reason.
+JOBS_DIR = APP_DIR.parent / "jobs_output"
+JOBS_DIR.mkdir(exist_ok=True)
+
 # Python takes the types from the system, and in Linux .ts can be a Qt translation file.
 mimetypes.add_type("video/mp2t", ".ts")
 mimetypes.add_type("application/vnd.apple.mpegurl", ".m3u8")
@@ -57,6 +75,16 @@ mimetypes.add_type("application/vnd.apple.mpegurl", ".m3u8")
 # It only gets the requests under /hls/, so it does not hide POST /hls.
 hls_files = StaticFiles(directory=HLS_DIR)
 app.mount("/hls", hls_files, name="hls")
+job_files = StaticFiles(directory=JOBS_DIR)
+app.mount("/outputs", job_files, name="outputs")
+# CSS and JavaScript of the web pages
+app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
+
+
+@app.get("/", response_class=FileResponse)
+def show_gui() -> FileResponse:
+    """Return the web GUI: upload a video, choose what to do, and watch the result."""
+    return FileResponse(APP_DIR / "static" / "index.html", media_type="text/html")
 
 
 @app.get("/health")
@@ -174,6 +202,22 @@ def create_ladder(
     )
 
 
+def _describe_stream(stream_id: str, renditions: list[dict[str, Any]]) -> dict[str, Any]:
+    """Return the JSON of a stream of ``HLS_DIR``, with the URLs of its playlists."""
+    # Without the host: the URLs also work behind a proxy, like the one of Google Colab.
+    base_url = f"/hls/{stream_id}"
+    master_url = f"{base_url}/{MASTER_PLAYLIST}"
+    return {
+        "stream_id": stream_id,
+        "master_url": master_url,
+        "player_url": f"/player?src={master_url}",
+        "renditions": [
+            {**rendition, "playlist_url": f"{base_url}/{rendition['playlist']}"}
+            for rendition in renditions
+        ],
+    }
+
+
 @app.post("/hls")
 def create_hls(
     # Optional only for FastAPI: a missing file must give 400, not its automatic 422.
@@ -202,24 +246,79 @@ def create_hls(
     finally:  # the uploaded video and the MP4 files of the ladder are not needed any more
         shutil.rmtree(workdir, ignore_errors=True)
 
-    # Without the host: the URLs also work behind a proxy, like the one of Google Colab.
-    base_url = f"/hls/{stream_id}"
-    master_url = f"{base_url}/{MASTER_PLAYLIST}"
-    return {
-        "stream_id": stream_id,
-        "master_url": master_url,
-        "player_url": f"/player?src={master_url}",
-        "renditions": [
-            {**rendition, "playlist_url": f"{base_url}/{rendition['playlist']}"}
-            for rendition in renditions
-        ],
-    }
+    return _describe_stream(stream_id, renditions)
 
 
 @app.get("/player", response_class=FileResponse)
 def show_player() -> FileResponse:
     """Return the web player. The query ``src`` is the URL of the master playlist to load."""
     return FileResponse(APP_DIR / "static" / "player.html", media_type="text/html")
+
+
+@app.post("/jobs", status_code=202)  # 202 Accepted: the work is not finished yet
+def create_job(
+    # Optional only for FastAPI: a missing file must give 400, not its automatic 422.
+    video: UploadFile | None = File(None, description="Video to process (required)"),
+    action: Literal["convert", "ladder", "hls"] = Form(..., description="What to do with it"),
+    codec: Literal["vp8", "vp9", "h265", "av1"] | None = Form(
+        None, description="Target codec. Required by convert, ignored by the others."
+    ),
+) -> dict[str, Any]:
+    """Queue the work of ``/convert``, ``/ladder`` or ``/hls`` and answer without waiting.
+
+    The response has the ``job_id`` to ask for the progress and the result in
+    ``GET /jobs/{job_id}``. A file that is not a video is rejected here with a 400. The files
+    stay in the server, under ``/outputs/<job_id>/`` or ``/hls/<job_id>/``.
+    """
+    if action == "convert" and codec is None:
+        raise HTTPException(status_code=422, detail="codec is required when action is convert")
+    if video is None or not video.filename:
+        raise HTTPException(status_code=400, detail="no video file was uploaded")
+
+    job_id = uuid.uuid4().hex
+    workdir = tempfile.mkdtemp(prefix="p2_job_")
+    try:
+        input_path = _save_upload(video, workdir)
+        check_is_video(input_path)  # now, so the client does not wait to know it
+    except FFmpegError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+
+    def work(on_progress: StepCallback) -> dict[str, Any]:
+        """Create the files, publish them and return their URLs. It runs in the worker."""
+        try:
+            output_dir = Path(workdir) / "output"
+            output_dir.mkdir()
+            renditions = process_video(
+                action, input_path, workdir, str(output_dir), codec, on_progress
+            )
+            # Published only when it is complete, the same as in POST /hls
+            shutil.move(output_dir, (HLS_DIR if action == "hls" else JOBS_DIR) / job_id)
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
+        if action == "hls":
+            return _describe_stream(job_id, renditions)
+        return {
+            "renditions": [
+                {**rendition, "url": f"/outputs/{job_id}/{rendition['file']}"}
+                for rendition in renditions
+            ]
+        }
+
+    return jobs.submit(job_id, action, work)
+
+
+@app.get("/jobs/{job_id}")
+def get_job(job_id: str) -> dict[str, Any]:
+    """Return the status, progress (0-100), current step, result and error of a job.
+
+    ``status`` is ``queued``, ``running``, ``completed`` or ``failed``. A failed job is also a
+    200 response: the request worked, and ``error`` says what happened.
+    """
+    job = jobs.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="unknown job_id")
+    return job
 
 
 @app.post("/resolution", response_class=FileResponse)

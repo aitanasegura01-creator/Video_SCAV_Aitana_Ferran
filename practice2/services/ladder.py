@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from services.codecs import CODEC_CONFIGS
-from services.ffmpeg import probe_json
+from services.ffmpeg import ProgressCallback, StepCallback, probe_json
 from services.histogram import check_is_video
 from services.resolution import get_resolution
 from services.transcode import transcode
@@ -60,16 +60,39 @@ def select_rungs(input_height: int) -> list[dict[str, Any]]:
     return [{"name": name, "height": None, "bitrate": lowest["bitrate"]}]
 
 
-def build_ladder(input_path: str, output_dir: str) -> list[dict[str, Any]]:
+def _scale_progress(
+    on_progress: StepCallback | None, step: str, start: float, share: float
+) -> ProgressCallback | None:
+    """Return the callback of one rendition, which is ``share`` of the ladder after ``start``."""
+    if on_progress is None:
+        return None
+    return lambda fraction: on_progress(start + share * fraction, step)
+
+
+def build_ladder(
+    input_path: str, output_dir: str, on_progress: StepCallback | None = None
+) -> list[dict[str, Any]]:
     """Encode the renditions of ``input_path`` in ``output_dir`` and describe each one.
 
     The files are called ``<name>.mp4``. The result has the name, real width and height,
     target bitrate and limit (kbit/s), size in bytes and path of each rendition, from best to
     worst quality. Raises ``FFmpegError`` if the input is not a video or an encoding fails.
+
+    ``on_progress`` is called with the part of the whole ladder already done, from 0 to 1, and
+    the current step, e.g. ``Encoding 720p (2/4)``.
     """
     check_is_video(input_path)
     renditions = []
-    for rung in select_rungs(get_display_height(input_path)):
+    rungs = select_rungs(get_display_height(input_path))
+    # The big renditions are slower, so they get a bigger part of the progress. The height was
+    # closer to the times we measured than the number of pixels, because decoding the input takes
+    # the same time in all of them.
+    weights = [rung["height"] or 1 for rung in rungs]
+    for index, rung in enumerate(rungs):
+        start, share = sum(weights[:index]) / sum(weights), weights[index] / sum(weights)
+        step = f"Encoding {rung['name']} ({index + 1}/{len(rungs)})"
+        if on_progress:
+            on_progress(start, step)
         output_path = str(
             Path(output_dir) / f"{rung['name']}{CODEC_CONFIGS[LADDER_CODEC].extension}"
         )
@@ -79,6 +102,7 @@ def build_ladder(input_path: str, output_dir: str) -> list[dict[str, Any]]:
             input_path, output_path, LADDER_CODEC, bitrate=bitrate, height=rung["height"],
             maxrate=maxrate, bufsize=bitrate * BUFSIZE_FACTOR,
             keyframe_interval=KEYFRAME_INTERVAL,
+            on_progress=_scale_progress(on_progress, step, start, share),
         )
         width, height = get_resolution(output_path)
         renditions.append({

@@ -5,7 +5,9 @@ from pathlib import Path
 import tempfile
 
 from services.codecs import CODEC_CONFIGS, CodecConfig
-from services.ffmpeg import run_ffmpeg
+from services.ffmpeg import (
+    ProgressCallback, get_duration, run_ffmpeg, run_ffmpeg_with_progress
+)
 from services.histogram import check_is_video
 from services.resolution import build_scale_filter
 
@@ -61,6 +63,7 @@ def transcode(
     bufsize: int | None = None,
     two_pass: bool = False,
     keyframe_interval: float | None = None,
+    on_progress: ProgressCallback | None = None,
 ) -> None:
     """Encode ``input_path`` with ``codec``, a key of ``CODEC_CONFIGS``.
 
@@ -78,6 +81,8 @@ def transcode(
     ``keyframe_interval`` (seconds) writes a keyframe at every multiple of that time and
     nowhere else, as segmented streaming needs. Without it the encoder decides. Only for the
     codecs with ``CodecConfig.fixed_gop_args`` (H.264).
+
+    ``on_progress`` is called during the encoding with the part already done, from 0 to 1.
 
     The extension of ``output_path`` chooses the container, so it should be the one in
     ``CODEC_CONFIGS``. Raises ``ValueError`` if the codec is unknown or the options are not
@@ -107,13 +112,25 @@ def transcode(
         *container_args,
         output_path,
     ]
+    # Only needed to compute the progress
+    duration = get_duration(input_path) if on_progress else None
+
+    def encode(args: list[str], start: float = 0.0, share: float = 1.0) -> None:
+        """Run one FFmpeg command, which is ``share`` of the total work, after ``start``."""
+        if on_progress is None:
+            run_ffmpeg(args)
+        else:
+            run_ffmpeg_with_progress(
+                args, duration, lambda fraction: on_progress(start + share * fraction)
+            )
+
     if not two_pass:
-        run_ffmpeg([*video_args, *output_args])
+        encode([*video_args, *output_args])
         return
 
     # The first pass only writes statistics, which the second one uses to share out the bits.
     # See https://trac.ffmpeg.org/wiki/Encode/VP9#twopass
     with tempfile.TemporaryDirectory() as folder:
         log_args = ["-passlogfile", str(Path(folder) / "stats")]
-        run_ffmpeg([*video_args, "-pass", "1", *log_args, "-f", "null", os.devnull])
-        run_ffmpeg([*video_args, "-pass", "2", *log_args, *output_args])
+        encode([*video_args, "-pass", "1", *log_args, "-f", "null", os.devnull], 0, 0.5)
+        encode([*video_args, "-pass", "2", *log_args, *output_args], 0.5, 0.5)

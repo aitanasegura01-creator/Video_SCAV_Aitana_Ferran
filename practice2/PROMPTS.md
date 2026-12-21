@@ -256,3 +256,50 @@ _To be filled in by the team._
 - Real call with the 20 s clip: `evidence/ex5_hls.json`, `ex5_master.m3u8` and `ex5_hls_check.txt`.
 - The agent opened the player in headless Chrome: the 4 manual changes, and Auto going down to 360p
   at 1.2 Mbit/s and back to 1080p (`ex5_player.png`). It was not tested through the Colab proxy.
+
+## Exercise 6 - Web GUI and job progress (GET /, POST /jobs)
+
+**Prompt**
+> /new-endpoint Implement Exercise 6 of Practice 2 (Web GUI & Real-Time Job Progress): build a clean, modern web frontend served directly by FastAPI at `GET /` using plain HTML, CSS, and vanilla JavaScript (no Node/npm build step so it runs seamlessly in Google Colab).
+>
+> 1. **Asynchronous job queue & real FFmpeg progress:** `POST /jobs` (`action` in `convert`, `ladder`, `hls`, and `codec` for convert) and `GET /jobs/{job_id}` with `status`, `progress`, `current_step`, `result` and `error`. Progress from `-progress pipe:1` (`out_time_us` / input duration), scaled across the renditions, with an optional callback in the existing helpers.
+> 2. **Frontend at `GET /`:** responsive dark UI, drag-and-drop upload, codec pills, progress bar polling every 500 ms, HTML5 player with buttons per rendition, the `hls.js` player of Exercise 5, and a table with the Exercise 3 results. Outputs served as static files and relative URLs, to work behind the Colab proxy.
+> 3. **Testing:** 1 s clips for the page, the three actions, 404 and 400/422, without regressions in `/convert`, `/ladder` and `/hls`.
+> 4. **Constraints:** PEP8, comments, do not touch the other folders, do not commit.
+
+(Shortened; the full prompt is in the agent log.)
+
+**What the agent did**
+- Created `services/jobs.py`: a queue with one worker thread and the jobs in memory. One job at a
+  time, because FFmpeg already uses the 2 cores of Colab.
+- Added `run_ffmpeg_with_progress()` to `services/ffmpeg.py`, and an optional `on_progress` argument
+  to `transcode()`, `build_ladder()` and `build_hls()`. Without it, they run the same commands as
+  before, so the old endpoints do not change.
+- In the ladder, the part of the bar of each rendition is proportional to its height. The first
+  version used the number of pixels, but 1080p had 57 % of the bar and only took about 40 % of the
+  time. Packaging the HLS segments is the last 5 %. 100 % means that the files are ready.
+- Added `GET /`, `POST /jobs`, `GET /jobs/{job_id}` and the static files `/outputs/` and `/static/`.
+  An invalid file is rejected in `POST /jobs` (400), before it goes to the queue.
+- When the server stops, the jobs are cancelled (`lifespan` in `app/main.py`). In the first version
+  FFmpeg went on alone after stopping uvicorn.
+- Moved the player code of exercise 5 to `app/static/hls_player.js`, used by `/player` and the GUI.
+- The files are not deleted after the response, because the page plays them: an exception to the rule
+  in `AI_CONTEXT.md`, like `/hls`. The upload is deleted when the job ends.
+- `starlette>=0.39` in `requirements.txt`: needed for the Range requests used to seek in a video.
+
+**Our review and fixes**
+_To be filled in by the team._
+
+**How it was verified**
+- Tests (`tests/test_jobs.py`, 26): the three actions with the 4 codecs (outputs checked with
+  ffprobe), queue order, failed jobs, progress in the middle of an encoding, Range requests, relative
+  URLs, the table compared with `ex3_codec_wars.json`, and the 400, 404 and 422 cases.
+- Full suite (246 tests passed) and flake8 without problems.
+- Real calls with curl: `evidence/ex6_jobs.txt`.
+- The agent used the GUI in headless Chrome, under a `/proxy/` prefix to check the relative URLs:
+  VP8, VP9 and AV1 were played, H.265 showed the "cannot play" message (that Chrome has no H.265),
+  and the buttons of the ladder and the HLS selector changed the decoded size. Screenshots:
+  `ex6_gui_progress.png`, `ex6_gui_ladder.png` and `ex6_gui_hls.png`.
+- Not tested: the real Colab proxy, drag and drop with a mouse, and other browsers.
+- With a clip shorter than one segment (4 s), a manual change of HLS quality may not be applied, because
+  there is no next segment to load.
