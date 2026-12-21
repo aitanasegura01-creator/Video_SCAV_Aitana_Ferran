@@ -1,4 +1,4 @@
-"""Seminar 2 API: MPEG-4 lab endpoints (FFmpeg in the backend)."""
+"""Practice 2 (Codec Wars) API: HTTP endpoints, with FFmpeg in the backend."""
 
 import shutil
 import tempfile
@@ -23,7 +23,7 @@ from services.video_info import get_video_info
 
 app = FastAPI(
     title="Practice 2 - Codec Wars API",
-    description="MPEG-4 lab: containers, GOP, motion vectors, histograms...",
+    description="Multi-codec video converter and streaming backend (VP8, VP9, H.265, AV1).",
     version="1.0.0",
 )
 

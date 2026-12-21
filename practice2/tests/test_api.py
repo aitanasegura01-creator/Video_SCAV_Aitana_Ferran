@@ -1,4 +1,4 @@
-"""Tests for the Seminar 2 API."""
+"""Tests for the Practice 2 API."""
 
 from pathlib import Path
 import sys
