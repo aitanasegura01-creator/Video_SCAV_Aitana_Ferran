@@ -1,0 +1,14 @@
+$ curl -s -i http://localhost:8000/codecs
+HTTP/1.1 200 OK
+date: Mon, 21 Dec 2026 20:21:43 GMT
+server: uvicorn
+content-length: 229
+content-type: application/json
+
+{"codecs":[{"codec":"vp8","encoder":"libvpx","available":true},{"codec":"vp9","encoder":"libvpx-vp9","available":true},{"codec":"h265","encoder":"libx265","available":true},{"codec":"av1","encoder":"libsvtav1","available":true}]}
+
+$ ffmpeg -hide_banner -encoders | grep -E ' (libvpx|libvpx-vp9|libx265|libsvtav1) '
+ V..... libsvtav1            SVT-AV1(Scalable Video Technology for AV1) encoder (codec av1)
+ V....D libx265              libx265 H.265 / HEVC (codec hevc)
+ V....D libvpx               libvpx VP8 (codec vp8)
+ V....D libvpx-vp9           libvpx VP9 (codec vp9)

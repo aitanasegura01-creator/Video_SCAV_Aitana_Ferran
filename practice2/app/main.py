@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
+from services.codecs import get_codecs
 from services.container import build_container
 from services.ffmpeg import FFmpegError
 from services.gop import get_gop
@@ -21,7 +22,7 @@ from services.tracks import get_tracks
 from services.video_info import get_video_info
 
 app = FastAPI(
-    title="Seminar 2 API",
+    title="Practice 2 - Codec Wars API",
     description="MPEG-4 lab: containers, GOP, motion vectors, histograms...",
     version="1.0.0",
 )
@@ -37,6 +38,15 @@ MAX_CLIP_DURATION = 600
 def health_check() -> dict[str, str]:
     """Report that the API process is ready to receive requests."""
     return {"status": "ok"}
+
+
+@app.get("/codecs")
+def list_codecs() -> dict[str, Any]:
+    """Return the target codecs, the FFmpeg encoder of each one and its availability."""
+    try:
+        return {"codecs": get_codecs()}
+    except FFmpegError as exc:
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
 
 
 def _save_upload(upload: UploadFile, workdir: str) -> str:

@@ -22,3 +22,24 @@
 
 **How it was verified**
 - The commands inside `verify.md` were run: tests, PEP8 and staged files check.
+
+### First task (GET /codecs)
+
+**Prompt**
+> /new-endpoint GET /codecs: return the four target codecs of Practice 2 (vp8, vp9, h265, av1), the FFmpeg encoder used for each one and whether it is available in this FFmpeg build.
+
+**What the agent did**
+- Created `services/codecs.py`: the codec -> encoder table (`CODEC_ENCODERS`) and the check
+  against the `ffmpeg -encoders` list, run through the `run_ffmpeg` wrapper.
+- Chose `libsvtav1` for AV1 because it is faster than `libaom-av1`.
+- Added the `GET /codecs` route in `app/main.py`. An FFmpeg failure returns 400.
+- Created `tests/test_codecs.py` and `README.md`.
+
+**Our review and fixes**
+- _To be filled in by the team._
+
+**How it was verified**
+- Tests: each available encoder really encodes a 1 s clip, checked with ffprobe. A build without
+  some encoders and an FFmpeg failure are simulated.
+- Full suite (132 tests passed) and flake8 without problems.
+- Real call to the running API, saved in `evidence/ex1_codecs.txt`.
