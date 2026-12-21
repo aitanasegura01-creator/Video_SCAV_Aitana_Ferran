@@ -9,6 +9,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
+from services.thumbnail import extract_thumbnail
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
 from services.container import build_container
 from services.ffmpeg import FFmpegError
@@ -274,3 +275,28 @@ def explore_gop(
         raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
     finally:  # only JSON is returned, so the file can be deleted right away
         shutil.rmtree(workdir, ignore_errors=True)
+
+
+@app.post("/thumbnail", response_class=FileResponse)
+def get_thumbnail(
+    video: UploadFile = File(..., description="Video to extract a frame from"),
+    timestamp: float = Form(1.0, ge=0, description="Timestamp in seconds (must be >= 0)"),
+) -> FileResponse:
+    """Extract a single JPEG frame at ``timestamp`` seconds and return it."""
+    workdir = tempfile.mkdtemp(prefix="s2_thumbnail_")
+    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
+    try:
+        input_path = _save_upload(video, workdir)
+        output_path = str(Path(workdir) / "thumbnail.jpg")
+        extract_thumbnail(input_path, output_path, timestamp)
+    except FFmpegError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+
+    stem = Path(video.filename or "video").stem
+    return FileResponse(
+        output_path,
+        media_type="image/jpeg",
+        filename=f"{stem}_thumb.jpg",
+        background=cleanup,  # delete the temp folder after sending the file
+    )
