@@ -17,6 +17,7 @@ Run: `cd seminar2 && uvicorn app.main:app --reload` · Tests: `pytest seminar2/t
 | POST | `/tracks` | Returns JSON with the number of tracks of an MP4 (`track_count`) and the `index`, `codec_type` and `codec_name` of each one. Files that are not MP4/MOV → 400. |
 | POST | `/motion-vectors` | Returns the video (MP4, H.264, audio copied) with a 16x16 macroblock grid and its motion vectors drawn as arrows. The grid is fixed: it does not show the real partitions. Only H.264, MPEG-4 and MPEG-2 videos; other codecs → 400. |
 | POST | `/histogram` | Returns the video (MP4, H.264, audio copied) with its real-time YUV histogram on the right: three separate plots, from top to bottom Y, U and V. The output is wider than the input by half of its height (1920x1080 → 2460x1080). Images, text and audio-only files → 400. |
+| POST | `/gop` | Returns JSON with the type (`I`, `P`, `B`) and size in bytes of every video frame, in display order, plus the number of frames and average size of each type (`null` if there are none) and the total size of the video frames (no audio or container). Images, text and audio-only files → 400. |
 
 ```bash
 curl http://localhost:8000/health
@@ -48,4 +49,12 @@ curl -X POST http://localhost:8000/motion-vectors \
 # YUV histogram next to the video
 curl -X POST http://localhost:8000/histogram \
   -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" -o bbb_histogram.mp4
+# type and size of every frame (GOP)
+curl -X POST http://localhost:8000/gop \
+  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4"
 ```
+
+## GOP experiment (exercise 9)
+
+`python seminar2/scripts/ex9_gop_experiment.py clip.mp4` (from the repo root) encodes a clip with `-g` 12/60/250 and
+`-bf` 0/2, sends each version to `/gop` and writes `screenshots/ex9_gop_comparison.json` and `screenshots/ex9_gop_chart.png`.

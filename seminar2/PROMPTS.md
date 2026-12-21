@@ -321,3 +321,60 @@ ffmpeg -y -hide_banner -i input.mp4 -filter_complex "
   to 10) because there was no 5 s clip in Drive: HTTP 200, 2.2 MB, 2460x1080, 150 frames, AC3 audio kept, and it
   decodes without errors.
 - Frame at 2.5 s of that output: `screenshots/ex8_histogram.png`, with the three plots separated and labelled.
+
+---
+
+## Exercise 9 - GOP explorer (`POST /gop`)
+
+**Prompt**
+> Exercise 9 of the seminar (GOP explorer): Create an endpoint that receives a video file and returns a JSON containing the frame type sequence (`I`, `P`, `B`) and the size in bytes of every frame, along with summary statistics (counts of I/P/B frames, average size per frame type, and total size).
+> Use `ffprobe` with `-show_frames` (specifically extracting `pict_type` and `pkt_size` in JSON format) and follow our existing project structure (put the endpoint route in `app/` and the ffprobe/encoding logic in `services/`).
+>
+> Run an experiment comparing different GOP configurations on our 5s Big Buck Bunny clip:
+> 1. Encode the 5s clip with different combinations of `-g` (e.g., 12, 60, and 250) and `-bf` (e.g., 0 and 2) using FFmpeg.
+> 2. Pass each encoded version through the new endpoint and compile a summary comparing the count of I/P/B frames, the average byte size of each frame type, and the total size for each configuration.
+> 3. Save this comparison JSON as evidence in `seminar2/screenshots/ex9_gop_comparison.json` (and optionally generate a PNG chart comparing frame sizes across configurations in `seminar2/screenshots/ex9_gop_chart.png`).
+>
+> Add `pytest` tests verifying:
+> - A valid video response (confirming the frame sequence contains `I` frames and all frame sizes are greater than 0).
+> - Error handling (returning HTTP 400 or 422 for missing, invalid, or non-video files).
+>
+> Important constraint: Do NOT write the analytical explanation paragraph interpreting the GOP results—per course rules, I will write that explanation manually without AI. Leave a placeholder or omit it.
+> Update `PROMPTS.md` with this prompt. Do not touch `practice1` or `first_seminar`.
+
+**FFmpeg commands**
+```bash
+# endpoint
+ffprobe -v error -hide_banner -select_streams V:0 -show_frames -show_entries frame=pict_type,pkt_size -of json input.mp4
+# experiment: G = 12, 60, 250 and BF = 0, 2
+ffmpeg -y -hide_banner -i clip.mp4 -map 0:V:0 -c:v libx264 -preset medium -crf 23 -pix_fmt yuv420p -g G -bf BF output.mp4
+```
+
+**What the agent did**
+- `services/gop.py`: `get_gop` reads the frames and computes the statistics; `encode_gop` encodes one configuration.
+  Files that are not videos are rejected with `check_is_video`, from exercise 8.
+- `app/main.py`: `POST /gop` returns the JSON.
+- `scripts/ex9_gop_experiment.py`: runs the 6 configurations and writes the JSON and the chart (`matplotlib` added to
+  `requirements.txt`).
+- `tests/test_gop.py`: 10 tests (sequence, sizes and statistics, `-g` and `-bf` respected, and errors: missing, empty,
+  text, image and audio-only files).
+
+**Conditions of the experiment**
+- `-g` and `-bf` are maximums. The other x264 options are the default ones, so x264 can also insert I-frames at scene
+  cuts and choose how many B-frames to use.
+- The quality setting is constant (CRF 23), not the bitrate.
+- Frames are in display order. The total size only counts the video frames, not the MP4 container.
+
+**Explanation of the results**
+As the GOP size (-g) increases from 12 to 60 and 250, the number of I-frames drops from 14 down to 4 and 3, cutting the total file size by more than half (from ≈2.92 MB to ≈1.31 MB). This happens because I-frames are encoded independently like full images (≈152–174 KB each), whereas P-frames (≈6–10 KB) and B-frames (≈2.75 KB) only store motion vectors and differences relative to neighboring frames. Enabling bidirectional prediction (-bf 2) replaces most P-frames with B-frames, which are roughly three to four times smaller than P-frames, reducing the file size even further. While -g 250 -bf 2 produces the smallest file (1,312,850 bytes), using such large GOPs all the time hurts seeking performance (players must decode from a distant I-frame) and increases latency due to frame reordering. Finally, even with -g 250 on a 150-frame clip, we still see 3 I-frames instead of 1 because libx264 has scene-cut detection enabled by default, automatically inserting extra keyframes whenever an abrupt visual transition occurs.
+
+**What we had to fix by hand**
+- It worked on the first try with a single prompt, passing all 105 pytest tests (including 10 new ones). On its own initiative, the agent added a standalone script (scripts/ex9_gop_experiment.py) to reproduce the experiment and generate the chart, adding matplotlib to requirements.txt for this purpose. Two technical choices are worth noting in the encoding setup: x264's scene-cut detection was left enabled (resulting in extra I-frames beyond the strict -g intervals), and it uses CRF 23 (constant quality rather than a fixed bitrate). I verified the results by manually inspecting both the generated JSON (seminar2/screenshots/ex9_gop_comparison.json) and the frame-size chart.
+
+**How it was verified**
+- All of `seminar2/tests` -> 105 passed (10 new + 95 existing, run by the agent in two parts).
+- Run by the agent through the HTTP API (uvicorn + curl) with `bbb_20s.mp4`: HTTP 200, 600 frames and 5,335,655 bytes,
+  the same values as reading the packets directly with `ffprobe`.
+- Experiment: 1080p clip of 5 s (150 frames), cut without loss from `bbb_20s.mp4` (seconds 5 to 10) because there was no
+  5 s clip in Drive. The script calls the endpoint with FastAPI's `TestClient`. Results:
+  `screenshots/ex9_gop_comparison.json` and `screenshots/ex9_gop_chart.png`.

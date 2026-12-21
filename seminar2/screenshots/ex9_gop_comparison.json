@@ -1,0 +1,107 @@
+{
+  "encoder": "libx264 -preset medium -crf 23 -pix_fmt yuv420p, video only",
+  "configurations": [
+    {
+      "g": 12,
+      "bf": 0,
+      "frame_count": 150,
+      "counts": {
+        "I": 14,
+        "P": 136,
+        "B": 0
+      },
+      "average_size_bytes": {
+        "I": 152475.0,
+        "P": 5766.4,
+        "B": null
+      },
+      "total_size_bytes": 2918886,
+      "sequence": "IPPIPPPPPPPPPPPIPPPPPPPPPPPIPPPPPPPPPPPIPPPPPPPPPPPIPPPPPPPPPPPIPPPPPPPPPPPIPPPPPPPPPPPIPPPPPPPPPIPPPPPPPPPPPIPPPPPPPPPPPIPPPPPPPPPPPIPPPPPPPPPPPIPPPP"
+    },
+    {
+      "g": 12,
+      "bf": 2,
+      "frame_count": 150,
+      "counts": {
+        "I": 14,
+        "P": 50,
+        "B": 86
+      },
+      "average_size_bytes": {
+        "I": 156345.2,
+        "P": 8650.5,
+        "B": 2747.9
+      },
+      "total_size_bytes": 2857676,
+      "sequence": "IBPIBBPBBPBBPBPIBBPBBPBBPBPIBBPBBPBBPBPIBBPBBPBBPBPIBBPBBPBBPBPIBPBBPBBPBBPIBBPBBPBBPBPIBBPBBPBBPIBBPBBPBBPBPIBBPBPBBPBBPIBBPBBPBBPBPIBBPBBPBBPBPIBBPP"
+    },
+    {
+      "g": 60,
+      "bf": 0,
+      "frame_count": 150,
+      "counts": {
+        "I": 4,
+        "P": 146,
+        "B": 0
+      },
+      "average_size_bytes": {
+        "I": 158733.0,
+        "P": 6110.1,
+        "B": null
+      },
+      "total_size_bytes": 1527006,
+      "sequence": "IPPIPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPIPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPIPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    },
+    {
+      "g": 60,
+      "bf": 2,
+      "frame_count": 150,
+      "counts": {
+        "I": 4,
+        "P": 51,
+        "B": 95
+      },
+      "average_size_bytes": {
+        "I": 163479.5,
+        "P": 10237.3,
+        "B": 2754.2
+      },
+      "total_size_bytes": 1437670,
+      "sequence": "IBPIBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBPIBPBBPBBPBBPBBPBPBPBBPBBPBBPBBPBBPBBPIBBPBBPBBPBBPBBPBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBP"
+    },
+    {
+      "g": 250,
+      "bf": 0,
+      "frame_count": 150,
+      "counts": {
+        "I": 3,
+        "P": 147,
+        "B": 0
+      },
+      "average_size_bytes": {
+        "I": 170092.0,
+        "P": 6089.9,
+        "B": null
+      },
+      "total_size_bytes": 1405490,
+      "sequence": "IPPIPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPIPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+    },
+    {
+      "g": 250,
+      "bf": 2,
+      "frame_count": 150,
+      "counts": {
+        "I": 3,
+        "P": 51,
+        "B": 96
+      },
+      "average_size_bytes": {
+        "I": 174280.7,
+        "P": 10289.5,
+        "B": 2763.0
+      },
+      "total_size_bytes": 1312850,
+      "sequence": "IBPIBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBPBBPBBPBBPBBPBPBPBBPBBPBBPBBPBBPBBPIBBPBBPBBPBBPBBPBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBBPBP"
+    }
+  ]
+}
