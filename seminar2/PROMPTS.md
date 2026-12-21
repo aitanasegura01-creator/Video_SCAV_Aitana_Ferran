@@ -1,12 +1,17 @@
 # Prompts log – Seminar 2
 
-## Exercise 1 - AI context (`AI_CONTEXT.md`)
+## How AI was used
 
 **Tools used**
-- Claude (chat, claude.ai) as a step-by-step guide: it helped set up Colab + GitHub and drafted `AI_CONTEXT.md` and `EX1_COMPARISON.md` (we reviewed them).
+- Claude (chat, claude.ai) as a step-by-step guide: it helped set up Colab + GitHub, drafted `AI_CONTEXT.md` and `EX1_COMPARISON.md` (we reviewed them), and helped to reorganise this file.
 - Claude Code (Opus 5.5) as the coding agent, in the Colab terminal.
+- Gemini, only in Exercise 10, to compare it with Claude Code.
 
-**Prompt given to the agent** (identical in both runs)
+---
+
+## Exercise 1 - AI context (`AI_CONTEXT.md`)
+
+**Prompt given to the agent** (identical in both runs, suggested by the Claude chat; kept short and vague on purpose to test the effect of the context file)
 > Add an endpoint to the seminar2 API that changes the resolution of a video using FFmpeg. Add tests for it.
 
 **Method**
@@ -14,7 +19,10 @@
 - Run B: branch `ex1-with-context`, fresh session, `CLAUDE.md` imports `AI_CONTEXT.md`. Log: `agent_logs/ex1_log_with_context.txt`
 - Comparison and conclusion: `EX1_COMPARISON.md`. Run B was kept and merged into `main`.
 
-**What we had to fix by hand**
+**What the agent did**
+- In each run it added a resolution endpoint to the seminar2 API, with its tests.
+
+**Our review and fixes**
 - The first PR merged the wrong branch (run A). Fixed with `git revert` + merging `ex1-with-context`.
 - Exported logs were saved in the wrong folder; moved them to `agent_logs/`.
 
@@ -28,10 +36,10 @@
 
 **Prompts**
 1. First version of the endpoint: same prompt as ex1 run B (see Exercise 1).
-2. Improvement prompt, suggested by the Claude chat (log line 288):
+2. Improvement prompt, suggested by the Claude chat (shortened here; full text in `agent_logs/ex2_log.txt`, line 288):
    > Improve the POST /resolution endpoint in seminar2: 1. Keep ALL audio tracks... 2. Make width and height
    > optional: if only one is given, calculate the other one keeping the aspect ratio... Add tests... Don't commit.
-3. My own prompt (log line 620):
+3. Our own prompt (shortened here; full text in `agent_logs/ex2_log.txt`, line 620):
    > In seminar2, modify the existing POST /resolution endpoint with the following requirements:
    > 1. Preserve ALL audio tracks... 2. Automatic Aspect Ratio Scaling & Validation (calculated side must be even,
    > neither given -> 422)... 3. Add Tests: audio track preservation, proportional scaling (even rounding), 422 error.
@@ -41,12 +49,12 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 **What the agent did**
 - Prompt 2: added `-map 0` (all tracks), audio copied without re-encoding, optional width/height with
   FFmpeg `scale=W:-2` / `-2:H` (keeps aspect ratio, even number), 422 if none is given.
-- Prompt 3: the code already met my requirements, so it only added tests: audio bit-exact (MD5 of the
+- Prompt 3: the code already met our requirements, so it only added tests: audio bit-exact (MD5 of the
   audio packets), width-only rounding to an even number, video without audio. 22 tests in total.
 
-**What we had to fix by hand**
-- I typed `clear` instead of `/clear`, so the session was not reset and the chat prompt was sent before mine.
-  I found it by reading the exported log. No code had to be changed by hand.
+**Our review and fixes**
+- We typed `clear` instead of `/clear`, so the session was not reset and the chat prompt was sent before ours.
+  We found it by reading the exported log. No code had to be changed by hand.
 
 **How it was verified**
 - `pytest seminar2/tests -v` -> 22 passed.
@@ -70,8 +78,10 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 - `app/main.py`: `POST /chroma` returns one converted MP4; `POST /chroma/compare` returns the JSON.
 - `tests/test_chroma.py`: 15 tests (three formats, sizes and percentages, 422 and 400 errors).
 
-**What we had to fix by hand**
-- _No code changes were needed: the endpoints and all 37 tests worked on the first try. After the first run I had to ask the agent to save the size comparison as evidence in screenshots/ex3_size_comparison.txt and to use the 5 s BBB clip, because the 20 s clip was too slow on Colab. I checked that the tests pass and that both runs gave the same sizes._
+**Our review and fixes**
+- No code changes were needed: the endpoints and all 37 tests worked on the first try.
+- We asked the agent to save the size comparison as evidence in `screenshots/ex3_size_comparison.txt`, and to use the 5 s BBB clip because the 20 s clip was too slow on Colab.
+- We checked that the tests pass and that both runs gave the same sizes.
 
 **How it was verified**
 - `pytest seminar2/tests -v` -> 37 passed.
@@ -115,8 +125,11 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 - `tests/test_video_info.py`: 9 tests (all fields, 29.97 fps, MKV, and errors: missing, empty, text, corrupted,
   audio-only and image files).
 
-**What we had to fix by hand**
-- _The code worked on the first try: all 46 pytest tests passed and the JSON output was generated correctly on the first attempt. On its own initiative, the agent also included overall_bitrate (total file bitrate) alongside the video stream bitrate, which is a useful addition so I decided to keep it. The agent checked that all extracted values match the output of running ffprobe directly on the same clip, and I reviewed the JSON. The agent also pointed out a minor limitation: since ffprobe only inspects container and stream headers, a file with valid headers but corrupted frame payloads could still return an HTTP 200 response._
+**Our review and fixes**
+- No code changes were needed: all 46 tests passed on the first try.
+- The agent added `overall_bitrate` on its own initiative. We decided to keep it, because it is a useful addition to the video stream bitrate.
+- We reviewed the JSON. The agent checked that the values match the direct `ffprobe` output.
+- Limitation pointed out by the agent: `ffprobe` only inspects the headers, so a file with valid headers but corrupted frames could still return HTTP 200.
 
 **How it was verified**
 - `pytest seminar2/tests -v` -> 46 passed.
@@ -167,8 +180,10 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 - `tests/test_container.py`: 14 tests with a 2 s synthetic video. Two are new: the three files are created with the
   right format, codec, channels and duration; and the MP3 and AC3 packets in the MP4 are the same as in the files.
 
-**What we had to fix by hand**
-- _The initial version packaged the tracks directly without generating standalone audio files first, so I sent a follow-up prompt requesting that the .aac, .mp3, and .ac3 files be exported separately before muxing them into the final .mp4 container. After checking the updated ffprobe output in seminar2/screenshots/ex5_ffprobe.txt, I confirmed that the three audio files are created and that the final .mp4 has all four streams (one video and three audio tracks). I also noted that the AC3 track keeps the channel layout of the source: 5.1 for bbb_20s.mp4 (AC3 5.1 input) and stereo for the full film (stereo MP3 input)._
+**Our review and fixes**
+- The first version packaged the tracks directly, without creating separate audio files. We sent a second prompt asking to export the `.aac`, `.mp3` and `.ac3` files before packaging them.
+- We checked the updated `screenshots/ex5_ffprobe.txt`: the three audio files are created and the final MP4 has the four streams (one video and three audio tracks).
+- We noted that the AC3 track keeps the channel layout of the source: 5.1 for `bbb_20s.mp4` and stereo for the full film.
 
 **How it was verified**
 - All of `seminar2/tests` -> 60 passed (run by the agent in two halves at the same time).
@@ -215,8 +230,10 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 - `tests/test_tracks.py`: 10 tests (one track, video + audio, the 4 tracks of a file made with `/bbb-container`, and
   errors: missing, empty, text, corrupted and image files).
 
-**What we had to fix by hand**
-- _The code worked on the first try with a single prompt, passing all 70 pytest tests immediately. On its own initiative, the agent restricted valid inputs to .mp4/.mov extensions to prevent ffprobe from accepting images or text files (meaning valid .mkv files are rejected), which I decided to keep since the exercise specifically targets .mp4 containers. I verified the output by inspecting seminar2/screenshots/ex6_tracks.json, confirming it accurately lists all 4 tracks (h264, aac, mp3, and ac3)._
+**Our review and fixes**
+- No code changes were needed: all 70 tests passed with a single prompt.
+- The agent restricted the input to MP4/MOV on its own initiative, so valid MKV files are rejected. We decided to keep it, because the exercise is about `.mp4` files.
+- We checked `screenshots/ex6_tracks.json`: it lists the 4 tracks (h264, aac, mp3 and ac3).
 
 **How it was verified**
 - `pytest seminar2/tests` -> 70 passed.
@@ -265,8 +282,15 @@ ffmpeg -y -hide_banner -flags2 +export_mvs -i input.mp4 -map 0:v:0 -map 0:a? \
 - Videos with rotation metadata (e.g. vertical phone videos): FFmpeg rotates the image but not the vectors, so the
   arrows are drawn in the wrong place. Not handled.
 
-**What we had to fix by hand**
-- _First command: the agent proposed ffmpeg -flags2 +export_mvs -i input.mp4 -vf "drawgrid=width=16:height=16:thickness=1:color=white@0.25,codecview=mv=pf+bf+bb" -c:v libx264 -preset veryfast -crf 18 output.mp4. What was wrong: drawgrid only draws a static 16x16 pixel grid rather than the actual H.264 macroblock partitions, and FFmpeg's own block option (codecview=block=true) crashed in our FFmpeg 6.1.1 (corrupted double-linked list, exit 134). What was correct: the motion vectors (-flags2 +export_mvs before -i with codecview=mv=pf+bf+bb) worked properly on the first try. How I verified it: I inspected the three PNG frames in seminar2/screenshots/: frame 1 (an I-frame at 0 s) shows only the grid and no arrows, while frames 2 and 3 show dense motion vector arrows on the moving rabbit and almost none on the static sky. Limitations: at 1080p the arrows are very small and hard to read without zooming in, and vertical mobile videos with rotation metadata can cause misaligned motion vectors._
+**Our review and fixes**
+- We asked to see the FFmpeg command before the implementation. The agent proposed:
+  ```bash
+  ffmpeg -flags2 +export_mvs -i input.mp4 -vf "drawgrid=width=16:height=16:thickness=1:color=white@0.25,codecview=mv=pf+bf+bb" -c:v libx264 -preset veryfast -crf 18 output.mp4
+  ```
+- What was wrong: `drawgrid` only draws a fixed 16x16 grid, not the real H.264 macroblock partitions, and FFmpeg's own option (`codecview=block=true`) crashes in our version (see Limitations).
+- What was correct: the motion vectors worked on the first try (`-flags2 +export_mvs` before `-i`, with `codecview=mv=pf+bf+bb`).
+- We inspected the three PNG frames: frame 1 (I-frame, 0 s) shows only the grid; frames 2 and 3 show many arrows on the moving rabbit and almost none on the static sky.
+- At 1080p the arrows are very small and hard to read without zooming in.
 
 **Output video (bbb_20s, motion vectors + 16x16 grid):** https://drive.google.com/file/d/1WnCeZxh8_D_kbyOwOuYKnt_qYAh_vh5G/view?usp=sharing
 
@@ -314,8 +338,10 @@ ffmpeg -y -hide_banner -i input.mp4 -filter_complex "
 - In videos less than about 512 pixels high the panel has fewer than 256 columns, so neighbouring levels are merged.
 - The labels need a system font (Colab has one).
 
-**What we had to fix by hand**
-- Almost on the first try: 95 pytest tests pass (including 14 new ones), though the agent had to fix two issues during implementation. First, because hstack requires both inputs to have the same height and FFmpeg's histogram filter outputs a fixed 256x636 resolution, the agent scaled the histogram panel to match the input video's height. Second, on small test videos, downscaling the panel caused thin histogram bars to disappear; a test using solid red and blue frames caught this bug, and the agent fixed the scaling behavior. In seminar2/screenshots/ex8_histogram.png, I verified that the original video appears on the left alongside three color-coded stacked graphs for the Y, U, and V channels on the right. As a limitation, each channel graph is normalized to its own local maximum, so bar heights cannot be directly compared across Y, U, and V.
+**Our review and fixes**
+- We did not change the code by hand. The agent fixed two issues during the implementation: the panel height (`hstack` needs equal heights) and thin bars that disappeared in small videos, found by the red/blue test.
+- We checked `screenshots/ex8_histogram.png`: the original video is on the left and the three coloured Y, U and V graphs are on the right.
+- We noted that each graph is scaled to its own maximum, so the heights cannot be compared between channels.
 
 **How it was verified**
 - All of `seminar2/tests` -> 95 passed (14 new + 81 existing, run by the agent in separate parts).
@@ -367,11 +393,15 @@ ffmpeg -y -hide_banner -i clip.mp4 -map 0:V:0 -c:v libx264 -preset medium -crf 2
 - The quality setting is constant (CRF 23), not the bitrate.
 - Frames are in display order. The total size only counts the video frames, not the MP4 container.
 
-**Explanation of the results**
+**Explanation of the results** (written manually, without AI, as required by the course rules)
+
 As the GOP size (-g) increases from 12 to 60 and 250, the number of I-frames drops from 14 down to 4 and 3, cutting the total file size by more than half (from ≈2.92 MB to ≈1.31 MB). This happens because I-frames are encoded independently like full images (≈152–174 KB each), whereas P-frames (≈6–10 KB) and B-frames (≈2.75 KB) only store motion vectors and differences relative to neighboring frames. Enabling bidirectional prediction (-bf 2) replaces most P-frames with B-frames, which are roughly three to four times smaller than P-frames, reducing the file size even further. While -g 250 -bf 2 produces the smallest file (1,312,850 bytes), using such large GOPs all the time hurts seeking performance (players must decode from a distant I-frame) and increases latency due to frame reordering. Finally, even with -g 250 on a 150-frame clip, we still see 3 I-frames instead of 1 because libx264 has scene-cut detection enabled by default, automatically inserting extra keyframes whenever an abrupt visual transition occurs.
 
-**What we had to fix by hand**
-- It worked on the first try with a single prompt, passing all 105 pytest tests (including 10 new ones). On its own initiative, the agent added a standalone script (scripts/ex9_gop_experiment.py) to reproduce the experiment and generate the chart, adding matplotlib to requirements.txt for this purpose. Two technical choices are worth noting in the encoding setup: x264's scene-cut detection was left enabled (resulting in extra I-frames beyond the strict -g intervals), and it uses CRF 23 (constant quality rather than a fixed bitrate). I verified the results by manually inspecting both the generated JSON (seminar2/screenshots/ex9_gop_comparison.json) and the frame-size chart.
+**Our review and fixes**
+- No code changes were needed: all 105 tests passed with a single prompt.
+- The agent added `scripts/ex9_gop_experiment.py` on its own initiative to reproduce the experiment and generate the chart, and `matplotlib` to `requirements.txt`.
+- Two choices to keep in mind: scene-cut detection was left enabled (extra I-frames) and the encoding uses CRF 23 (constant quality, not a fixed bitrate).
+- We checked the results in the JSON (`screenshots/ex9_gop_comparison.json`) and in the frame-size chart.
 
 **How it was verified**
 - All of `seminar2/tests` -> 105 passed (10 new + 95 existing, run by the agent in two parts).
@@ -380,6 +410,8 @@ As the GOP size (-g) increases from 12 to 60 and 250, the number of I-frames dro
 - Experiment: 1080p clip of 5 s (150 frames), cut without loss from `bbb_20s.mp4` (seconds 5 to 10) because there was no
   5 s clip in Drive. The script calls the endpoint with FastAPI's `TestClient`. Results:
   `screenshots/ex9_gop_comparison.json` and `screenshots/ex9_gop_chart.png`.
+
+---
 
 ## Exercise 10 - Prompt battle: thumbnail (`POST /thumbnail`)
 
@@ -405,7 +437,7 @@ ffmpeg -y -hide_banner -ss 10.000000 -i input.mp4 -map 0:V:0 -frames:v 1 -c:v mj
   the duration), the endpoint returns the last frame.
 - The default (1.0 s) also returns 422 if the video is shorter than 1 second.
 
-**What we had to fix by hand**
+**Our review and fixes**
 - Nothing for Claude Code. Gemini needed one follow-up prompt to fix a CompletedProcess bug (see table below).
 
 **How it was verified**
@@ -426,5 +458,7 @@ Same prompt for both. Claude Code ran in the repo (branch `ex10-claude`, merged)
 | Tests passing | 125/125 | 111/111 after the fix |
 | Time until working | ≈3 min | ≈1 min + ≈4 min fixing |
 | Bug | none | assumed run_ffprobe returned text, not a CompletedProcess |
+
+**Limitation of the comparison:** the context was not the same. Claude Code could read the full repository, while Gemini only had two files, so the result compares the tool and its context, not only the model.
 
 **Verdict:** Overall, Claude Code wins this prompt battle: it produced working code on the first attempt with zero bugs, finished faster (≈3 minutes vs ≈5 minutes total), and generated 20 thorough tests compared to Gemini's 6. While both models wrote a similar amount of production code (79 vs 76 lines), Gemini's main failure (assuming `run_ffprobe` returned raw text instead of a `CompletedProcess` object) highlights the decisive advantage of full repository access over pasting partial context manually. With 20 tests covering far more edge cases, Claude Code delivered a much safer implementation, making a repository-aware CLI agent the clear choice for this type of multi-file backend development.
