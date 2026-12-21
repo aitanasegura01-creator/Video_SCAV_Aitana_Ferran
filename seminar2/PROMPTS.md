@@ -122,3 +122,70 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 - `pytest seminar2/tests -v` -> 46 passed.
 - Run by the agent on the first 5 s of `bbb_20s.mp4` (`screenshots/ex4_video_info.json`): H.264 High@4.0, yuv420p,
   1920x1080, 30 fps, 5.07 s, 1.30 Mb/s video and 1.69 Mb/s in total. The values match the direct `ffprobe` output.
+
+---
+
+## Exercise 5 - The BBB container (`POST /bbb-container`)
+
+**Prompt 1**
+> Exercise 5 of the seminar (The BBB container): Create an endpoint that takes our Big Buck Bunny video, cuts it to 20 seconds, extracts and transcodes its audio into three separate formats, and packages the video stream plus all 3 audio tracks into a single final `.mp4` container using FFmpeg.
+> Follow our existing project structure (put the endpoint route in `app/` and the FFmpeg processing logic in `services/`).
+>
+> Specifically, the pipeline should:
+> 1. Trim the video to 20 seconds (default duration=20s, configurable via parameter so tests can run faster).
+> 2. Export/encode the audio into three tracks:
+>    - Track 1: AAC mono (`-c:a aac -ac 1`)
+>    - Track 2: MP3 stereo with a lower bitrate (`-c:a libmp3lame -ac 2 -b:a 96k`)
+>    - Track 3: AC3 (`-c:a ac3`)
+> 3. Multiplex/package the 20s video stream + the 3 audio tracks into a single `.mp4` file using `-map` flags so all 4 streams are preserved.
+>
+> Run this endpoint on the full Big Buck Bunny video (20s duration) and save the `ffprobe` output of the resulting `.mp4` file—clearly showing the 4 tracks (1 video + 3 audio)—to `seminar2/screenshots/ex5_ffprobe.txt`.
+> Note: Processing the 20-second clip can be slow, so make sure automated `pytest` tests use a very short clip (e.g., 1–2 seconds) to keep the test suite fast. Cover valid multi-track generation (verifying 4 streams with `ffprobe`) and error handling (HTTP 400/422 for invalid/missing inputs).
+> Update `PROMPTS.md` with this prompt and verification notes. Don't touch `practice1` or `first_seminar`.
+
+**Prompt 2** (change after reviewing the first version)
+> Update the Exercise 5 implementation in `services/` and `app/` so that it explicitly generates the three separate audio files first before packaging them into the final container:
+> 1. Trim the Big Buck Bunny video to 20 seconds (keeping the configurable duration parameter for fast tests).
+> 2. Export the audio into three separate standalone files:
+>    - `audio_aac_mono.aac` (AAC mono: `-c:a aac -ac 1`)
+>    - `audio_mp3_stereo.mp3` (MP3 stereo with lower bitrate: `-c:a libmp3lame -ac 2 -b:a 96k`)
+>    - `audio_ac3.ac3` (AC3: `-c:a ac3`)
+> 3. Package/multiplex the 20s video stream together with those three exported audio files (`.aac`, `.mp3`, and `.ac3`) into a single final `.mp4` container using FFmpeg `-map` flags so all 4 tracks are preserved.
+>
+> Update the `pytest` tests to also verify that the three intermediate audio files (`.aac`, `.mp3`, `.ac3`) are created properly (using a short 1–2s clip for speed), re-run the endpoint on the 20s Big Buck Bunny clip to overwrite `seminar2/screenshots/ex5_ffprobe.txt` with the updated `ffprobe` output, and update `PROMPTS.md` to reflect this change. Do not touch `practice1` or `first_seminar`.
+
+**What the agent did**
+- Prompt 1: one FFmpeg command did the trim, the three encodes and the packaging, without separate audio files.
+- Prompt 2: `services/container.py` now has one function per step, and the old single command was removed:
+  1. `trim_video`: cuts the clip without re-encoding (`-c copy`; the cut starts at 0, so no quality is lost).
+  2. `export_audio_files`: creates `audio_aac_mono.aac`, `audio_mp3_stereo.mp3` and `audio_ac3.ac3`.
+  3. `package_tracks`: packages the clip's video and the three files with `-map` and `-c copy`.
+- The agent added an `aresample` filter to the export: raw audio files do not store a start time, so audio that starts
+  later than the video would lose its sync. The filter fills that gap with silence.
+- `app/main.py`: `POST /bbb-container` with `duration` (default 20, from 1 to 600 s). The three audio files are
+  temporary: they are deleted with the work folder and only the MP4 is returned.
+- `tests/test_container.py`: 14 tests with a 2 s synthetic video. Two are new: the three files are created with the
+  right format, codec, channels and duration; and the MP3 and AC3 packets in the MP4 are the same as in the files.
+
+**What we had to fix by hand**
+- _The initial version packaged the tracks directly without generating standalone audio files first, so I sent a follow-up prompt requesting that the .aac, .mp3, and .ac3 files be exported separately before muxing them into the final .mp4 container. After checking the updated ffprobe output in seminar2/screenshots/ex5_ffprobe.txt, I confirmed that the three audio files are created and that the final .mp4 has all four streams (one video and three audio tracks). I also noted that the AC3 track keeps the channel layout of the source: 5.1 for bbb_20s.mp4 (AC3 5.1 input) and stereo for the full film (stereo MP3 input)._
+
+**How it was verified**
+- All of `seminar2/tests` -> 60 passed (run by the agent in two halves at the same time).
+- Run by the agent through the HTTP API with the 20 s clip (`bbb_20s.mp4`): HTTP 200 in about 3 s, 6.9 MB output
+  (`screenshots/ex5_ffprobe.txt`, which also includes the three exported files):
+
+| Track | Codec | Channels | Bitrate | Duration |
+|---|---|---|---|---|
+| 0 | H.264 1920x1080 | - | 2.13 Mb/s | 20.00 s |
+| 1 | AAC | 1 (mono) | 69 kb/s | 20.03 s |
+| 2 | MP3 | 2 (stereo) | 96 kb/s | 20.02 s |
+| 3 | AC3 | 6 (5.1) | 448 kb/s | 20.00 s |
+
+- Also run with the full film (`bbb_1080p.mp4`) cut to 20 s: HTTP 200 in about 6 s, with the same 4 tracks.
+- AC3 keeps the channels of the first audio track of the input: 5.1 with `bbb_20s.mp4` (its only track is AC3 5.1)
+  and stereo with the full film (its first track is MP3 stereo).
+- Both outputs decode without errors, and the MD5 of the first 500 video packets is the same as in the inputs, so
+  the video was not altered.
+- Sync check with a synthetic video whose audio starts 0.5 s late: the three tracks also start at about 0.5 s
+  (0.49-0.51 s).

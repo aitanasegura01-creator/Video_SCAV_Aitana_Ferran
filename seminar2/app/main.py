@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
+from services.container import build_container
 from services.ffmpeg import FFmpegError
 from services.resolution import change_resolution, get_resolution
 from services.video_info import get_video_info
@@ -22,6 +23,9 @@ app = FastAPI(
 
 # Upper bound for the output size (8K) to avoid absurd requests.
 MAX_DIMENSION = 7680
+
+# Longest clip (seconds) that /bbb-container can generate.
+MAX_CLIP_DURATION = 600
 
 
 @app.get("/health")
@@ -146,3 +150,35 @@ def video_info(
         raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
+
+
+@app.post("/bbb-container", response_class=FileResponse)
+def create_bbb_container(
+    video: UploadFile = File(..., description="Video with at least one audio track"),
+    duration: float = Form(
+        20, ge=1, le=MAX_CLIP_DURATION, description="Clip length in seconds"
+    ),
+) -> FileResponse:
+    """Return the first ``duration`` seconds as an MP4 with 4 tracks.
+
+    Tracks: the original video, AAC mono, MP3 stereo (96 kb/s) and AC3.
+    The audio is first exported to three files, which are then packaged with
+    the video. Those files are temporary: only the MP4 is returned.
+    """
+    workdir = tempfile.mkdtemp(prefix="s2_container_")
+    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
+    try:
+        input_path = _save_upload(video, workdir)
+        output_path = str(Path(workdir) / "output.mp4")
+        build_container(input_path, output_path, workdir, duration)
+    except FFmpegError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+
+    stem = Path(video.filename or "video").stem
+    return FileResponse(
+        output_path,
+        media_type="video/mp4",
+        filename=f"{stem}_container.mp4",
+        background=cleanup,  # delete the temp folder after sending the file
+    )
