@@ -30,9 +30,14 @@ def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
     return result
 
 
-def run_ffmpeg(args: list[str]) -> subprocess.CompletedProcess[str]:
-    """Run ffmpeg with the given args, overwriting outputs and without banner."""
-    return _run(["ffmpeg", "-y", "-hide_banner", *args])
+def run_ffmpeg(
+    args: list[str], binary: str = "ffmpeg"
+) -> subprocess.CompletedProcess[str]:
+    """Run ffmpeg with the given args, overwriting outputs and without banner.
+
+    ``binary`` allows using another FFmpeg build, e.g. one that includes libvmaf.
+    """
+    return _run([binary, "-y", "-hide_banner", *args])
 
 
 def run_ffprobe(args: list[str]) -> subprocess.CompletedProcess[str]:

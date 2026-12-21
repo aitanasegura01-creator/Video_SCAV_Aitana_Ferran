@@ -1,0 +1,76 @@
+{
+  "video": "bbb_20s.mp4",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "fps": 30.0,
+  "duration_s": 20.0,
+  "source_codec": "h264",
+  "target_bitrate_kbps": 1000,
+  "cpu_count": 2,
+  "ffmpeg_version": "6.1.1-3ubuntu5",
+  "ffmpeg_vmaf_version": "7.0.2-static",
+  "results": [
+    {
+      "codec": "vp8",
+      "encoder": "libvpx",
+      "encoder_args": "-deadline good -cpu-used 4",
+      "target_bitrate_kbps": 1000,
+      "passes": 1,
+      "maxrate_kbps": null,
+      "bufsize_kbit": null,
+      "encoding_time_s": 40.45,
+      "size_bytes": 3040873,
+      "size_mb": 3.041,
+      "video_bitrate_kbps": 1079.5,
+      "overall_bitrate_kbps": 1216.3,
+      "vmaf": 73.06
+    },
+    {
+      "codec": "vp9",
+      "encoder": "libvpx-vp9",
+      "encoder_args": "-deadline good -cpu-used 4 -row-mt 1",
+      "target_bitrate_kbps": 1000,
+      "passes": 2,
+      "maxrate_kbps": 1500,
+      "bufsize_kbit": 2000,
+      "encoding_time_s": 260.11,
+      "size_bytes": 2838438,
+      "size_mb": 2.838,
+      "video_bitrate_kbps": 998.6,
+      "overall_bitrate_kbps": 1135.4,
+      "vmaf": 92.02
+    },
+    {
+      "codec": "h265",
+      "encoder": "libx265",
+      "encoder_args": "-preset fast -tag:v hvc1",
+      "target_bitrate_kbps": 1000,
+      "passes": 1,
+      "maxrate_kbps": null,
+      "bufsize_kbit": null,
+      "encoding_time_s": 98.21,
+      "size_bytes": 3007284,
+      "size_mb": 3.007,
+      "video_bitrate_kbps": 1063.4,
+      "overall_bitrate_kbps": 1202.9,
+      "vmaf": 92.66
+    },
+    {
+      "codec": "av1",
+      "encoder": "libsvtav1",
+      "encoder_args": "-preset 10",
+      "target_bitrate_kbps": 1000,
+      "passes": 1,
+      "maxrate_kbps": null,
+      "bufsize_kbit": null,
+      "encoding_time_s": 57.88,
+      "size_bytes": 2990501,
+      "size_mb": 2.991,
+      "video_bitrate_kbps": 1059.2,
+      "overall_bitrate_kbps": 1196.2,
+      "vmaf": 93.43
+    }
+  ]
+}

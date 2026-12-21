@@ -31,3 +31,13 @@ is at `http://localhost:8000/docs`.
   curl -F video=@input.mp4 -F codec=av1 -F bitrate=1000 -F height=720 \
     http://localhost:8000/convert -o output.mp4
   ```
+
+## Experiments
+
+- `scripts/ex3_codec_wars.py` – compares the 4 codecs at 1000 kbit/s (encoding time, file size,
+  real bitrate and VMAF) and saves the results in `evidence/ex3_codec_wars.*`. It needs an FFmpeg
+  build with `libvmaf`, by default `/content/ffmpeg-vmaf/ffmpeg`.
+
+  ```bash
+  FFMPEG_VMAF=/path/to/ffmpeg python scripts/ex3_codec_wars.py --video input.mp4
+  ```
