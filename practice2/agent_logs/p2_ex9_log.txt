@@ -1,0 +1,429 @@
+ ▐▛███▛█   Claude Code v2.1.354
+▝▜██████▀  Opus 5.6 with medium effort · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran/practice2
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ /clear                                                                        
+
+! git checkout main && git pull && git checkout -b p2-ex9-ai-evaluation         
+  ⎿  Already on 'main'
+     Your branch is up to date with 'origin/main'.
+     Already up to date.
+     Switched to a new branch 'p2-ex9-ai-evaluation'
+
+● You're on the new branch p2-ex9-ai-evaluation, created from an up-to-date
+  main. I haven't changed anything yet.
+
+  What does exercise 9 ask for? Paste the statement or your prompt. If it's an
+  evaluation of how the AI agent did across the practice, I can start from
+  PROMPTS.md, agent_logs/, evidence/ and the git history, so the claims are
+  backed by what's in the repo.
+
+✻ Cogitated for 2s · done 11:37 PM
+
+❯ Exercise 9 of Practice 2: Create practice2/AI_EVALUATION.md, an honest,       
+  evidence-based evaluation of how the AI agent performed throughout Practice   
+  2.                                                                            
+                                                                                
+  Follow these strict rules and structure:                                      
+  1. Strict Grounding & Citations (No Hallucinations):                          
+     - Base the entire document ONLY on real evidence found in                  
+  practice2/agent_logs/, practice2/PROMPTS.md, practice2/evidence/ and the git  
+  log history.                                                                  
+     - Do NOT invent metrics, timestamps, errors, or examples. Every claim must 
+  cite the exercise number and the corresponding log, commit or evidence file   
+  (e.g., (Ex3, agent_logs/p2_ex3_log.txt)). If you cannot find evidence for one 
+  of the points below, leave it out or say so explicitly.                       
+     - Write in English using first-person plural ("we", "our").                
+  2. Required Sections:                                                         
+     - 1) Where the agent shined:                                               
+       - Catching and fixing the libvmaf WebM timestamp misalignment bug where  
+  an exact copy scored ~91 instead of 98.78, resolved via ts_sync_mode=nearest  
+  (Ex3).                                                                        
+       - Identifying that single-pass VP9 overshot the target bitrate (1656     
+  kbit/s) and switching to two-pass encoding with maxrate/bufsize constraints   
+  to hit 999 kbit/s (Ex3).                                                      
+       - Fact-checking and correcting two false premises in our initial         
+  encoding ladder justification: there is no uniform 1.8x step ratio, and       
+  Apple's HLS authoring guidelines use higher bitrates (Ex4).                   
+       - Detecting and fixing an orphaned FFmpeg process left running after a   
+  job was stopped (Ex6).                                                        
+       - Verifying behavioral equivalence during refactoring by comparing 242   
+  pre- and post-refactor API responses, the OpenAPI schema, and all 129 FFmpeg  
+  commands (Ex8).                                                               
+         (Add any other verified wins documented in agent_logs/ or PROMPTS.md   
+  with exact citations.)                                                        
+     - 2) Where it failed or we had to correct it:                              
+       - Exporting logs into nested/wrong directories (practice2/practice2/)    
+  and misnumbering the Ex1 task log as "Exercise 2"; also check in the logs     
+  whether the API title still said "Seminar 2" and include it only if confirmed 
+  (Ex1).                                                                        
+       - Using inconsistent placeholder formats across exercises ("To be        
+  filled" vs TODO), and repeatedly suggesting to auto-fill the review/analysis  
+  sections that we had to write ourselves.                                      
+       - Environment limitations we had to work around manually: the agent      
+  could not test the web GUI through Google Colab's proxy (Ex5/Ex6), and the    
+  GitHub /gemini review bot did not respond, so we pasted the diff into Gemini  
+  web (Ex7).                                                                    
+     - 3) Time saved vs doing it by hand:                                       
+       - Estimate the realistic time saved across the 8 exercises (FastAPI      
+  endpoints, FFmpeg transcoding/VMAF pipelines, HLS packaging, background       
+  worker GUI, refactoring, and 254 pytest tests) vs doing everything manually,  
+  grounded in the session durations/timestamps in agent_logs/ and git log. Be   
+  transparent about the time we spent reviewing, fixing and writing our own     
+  analyses.                                                                     
+     - 4) Lessons learned / When we would and wouldn't trust it:                
+       - Concrete guidelines from Practice 2: tasks we trust the agent with     
+  (boilerplate endpoints, repetitive pytest suites, mechanical refactoring      
+  verified by regression diffs) vs where human oversight is mandatory (FFmpeg   
+  codec/container edge cases, bitrate tuning, proxy/browser testing, scope      
+  control, and original engineering analysis).                                  
+  3. Constraints:                                                               
+     - Add an "Exercise 9" section to practice2/PROMPTS.md with this prompt and 
+  an "Our review and fixes" line that says exactly _(To be filled in by the     
+  team.)_.                                                                      
+     - Do not modify seminar2, practice1, or first_seminar.                     
+     - Do not commit yet until we review practice2/AI_EVALUATION.md.            
+
+● I'll start by collecting the evidence, then write only what it supports.
+
+  Read 4 files, ran 7 shell commands (ctrl+o to expand)
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/practice2 && cat > AI_EVALUATION.md
+      <<'EOF'
+      # AI evaluation – Practice 2 (Codec Wars)…)
+  ⎿  11da131 commit
+     32b342c commit
+     381faa1 commit
+     … +49 lines (ctrl+o to expand)
+  ⎿  Created AI_EVALUATION.md +200
+        1 +# AI evaluation – Practice 2 (Codec Wars)                     
+        2 +                                                              
+        3 +How the AI agent (Claude Code, Opus 5.6) performed in exercise
+          +s 1 to 8. The sources are only                                
+        4 +`agent_logs/`, `PROMPTS.md`, `evidence/` and `git log`; each c
+          +laim says where it comes from. When                           
+        5 +we found no evidence for something, we say so.                
+        6 +                                                              
+        7 +The agent wrote the first draft of this document from those so
+          +urces, and we reviewed it. The hours                          
+        8 +in section 3 marked as estimates are not measurements.        
+        9 +                                                              
+       10 +## 1) Where the agent shined                                  
+       11 +                                                              
+       12 +**It checked a risk in our own VMAF filter (Ex3).** Before wri
+          +ting the service, the agent suspected                         
+       13 +that the millisecond timestamps of WebM could pair frames with
+          + the wrong reference. It tested the                           
+       14 +filter we had put in the prompt: an untouched copy of the vide
+          +o scored 98.78 in MP4, but 91.06 with                         
+       15 +millisecond timestamps. `ts_sync_mode=nearest` restored the 98
+          +.78, and VP8 went from 67.42 to 73.06.                        
+       16 +Without this, our VP8 and VP9 scores would have been too low, 
+          +with no error message.                                        
+       17 +*(Ex3, `agent_logs/p2_ex3_log.txt`, `PROMPTS.md`, commit `c0ed
+          +e76`)*                                                        
+       18 +                                                              
+       19 +**It reported that VP9 missed the target bitrate, and found th
+          +e real solution (Ex3).** VP9 came out                         
+       20 +at 1656 kbit/s instead of 1000, and the agent told us that the
+          + comparison was not fair. We asked for                        
+       21 +`maxrate`/`bufsize`. The agent measured that one-pass VP9 igno
+          +res them (294 kbit/s with and without                         
+       22 +them, for a target of 180) and added two-pass encoding. The fi
+          +nal bitrate was 999 kbit/s. The cost is                       
+       23 +time: VP9 went from 155 s to 260 s.                           
+       24 +*(Ex3, `agent_logs/p2_ex3_log.txt`, `evidence/ex3_codec_wars.m
+          +d`, commit `c0ede76`)*                                        
+       25 +                                                              
+       26 +**It corrected two false premises in our ladder justification 
+          +(Ex4).** We asked it to write that the                        
+       27 +rungs are about 1.8x apart and that our bitrates are similar t
+          +o Apple's. It read Apple's document                           
+       28 +first and corrected both: the steps are 1.8x, 2.5x and 1.67x, 
+          +and Apple uses higher bitrates at 1080p                       
+       29 +(6000 - 7800 kbit/s, ours is 4500) and 720p (3000 - 4500, ours
+          + is 2500). At 360p it is the opposite:                        
+       30 +Apple lists 365 and ours is 600.                              
+       31 +*(Ex4, `agent_logs/p2_ex4_log.txt`, "Ladder justification" in 
+          +`PROMPTS.md`, commit `e1717dd`)*                              
+       32 +                                                              
+       33 +**It found and fixed an orphaned FFmpeg process (Ex6).** While
+          + checking a sentence of its own README,                       
+       34 +the agent saw that FFmpeg could survive when the server stoppe
+          +d. It reproduced the problem (a running                       
+       35 +process and temp folders left behind), cancelled the jobs on s
+          +hutdown and tested it again. The bug was                      
+       36 +in its own first version, and all the tests were passing when 
+          +it found it.                                                  
+       37 +*(Ex6, `agent_logs/p2_ex6_log.txt`, `PROMPTS.md`, commit `d51f
+          +ec6`)*                                                        
+       38 +                                                              
+       39 +**It proved that the refactor did not change the behaviour (Ex
+          +8).** Besides the 254 tests, it compared                      
+       40 +242 responses of the old and the new code, the OpenAPI schema 
+          +and the 129 FFmpeg commands. Status                           
+     … +160 lines (ctrl+o to expand)
+  ⎿  Updated PROMPTS.md +48
+      403  - In `ex8_after.txt` the tests were run in two halves at the s
+           ame time, as `/verify` does, and the
+      404    coverage was combined. In `ex8_before.txt` they were run at
+           once.
+      405  - Not tested: the web GUI in a browser. Its files did not chan
+           ge.
+      406 +                                                              
+      407 +## Exercise 9 - AI evaluation                                 
+      408 +                                                              
+      409 +**Prompt**                                                    
+      410 +> Exercise 9 of Practice 2: Create `practice2/AI_EVALUATION.md
+          +`, an honest, evidence-based evaluation of how the AI agent pe
+          +rformed throughout Practice 2.                                
+      411 +>                                                             
+      412 +> Follow these strict rules and structure:                    
+      413 +> 1. **Strict Grounding & Citations (No Hallucinations):**    
+      414 +>    - Base the entire document **ONLY** on real evidence foun
+          +d in `practice2/agent_logs/`, `practice2/PROMPTS.md`, `practic
+          +e2/evidence/` and the `git log` history.                      
+      415 +>    - **Do NOT invent metrics, timestamps, errors, or example
+          +s.** Every claim must cite the exercise number and the corresp
+          +onding log, commit or evidence file (e.g., `(Ex3, agent_logs/p
+          +2_ex3_log.txt)`). If you cannot find evidence for one of the p
+          +oints below, leave it out or say so explicitly.               
+      416 +>    - Write in English using first-person plural ("we", "our"
+          +).                                                            
+      417 +> 2. **Required Sections:**                                   
+      418 +>    - **1) Where the agent shined:**                         
+      419 +>      - Catching and fixing the `libvmaf` WebM timestamp misa
+          +lignment bug where an exact copy scored ~91 instead of 98.78, 
+          +resolved via `ts_sync_mode=nearest` (Ex3).                    
+      420 +>      - Identifying that single-pass VP9 overshot the target 
+          +bitrate (1656 kbit/s) and switching to two-pass encoding with 
+          +maxrate/bufsize constraints to hit 999 kbit/s (Ex3).          
+      421 +>      - Fact-checking and correcting two false premises in ou
+          +r initial encoding ladder justification: there is no uniform 1
+          +.8x step ratio, and Apple's HLS authoring guidelines use highe
+          +r bitrates (Ex4).                                             
+      422 +>      - Detecting and fixing an orphaned FFmpeg process left 
+          +running after a job was stopped (Ex6).                        
+      423 +>      - Verifying behavioral equivalence during refactoring b
+          +y comparing 242 pre- and post-refactor API responses, the Open
+          +API schema, and all 129 FFmpeg commands (Ex8).                
+      424 +>      *(Add any other verified wins documented in `agent_logs
+          +/` or `PROMPTS.md` with exact citations.)*                    
+      425 +>    - **2) Where it failed or we had to correct it:**        
+      426 +>      - Exporting logs into nested/wrong directories (`practi
+          +ce2/practice2/`) and misnumbering the Ex1 task log as "Exercis
+          +e 2"; also check in the logs whether the API title still said 
+          +"Seminar 2" and include it only if confirmed (Ex1).           
+      427 +>      - Using inconsistent placeholder formats across exercis
+          +es ("To be filled" vs `TODO`), and repeatedly suggesting to au
+          +to-fill the review/analysis sections that we had to write ours
+          +elves.                                                        
+      428 +>      - Environment limitations we had to work around manuall
+          +y: the agent could not test the web GUI through Google Colab's
+          + proxy (Ex5/Ex6), and the GitHub `/gemini review` bot did not 
+          +respond, so we pasted the diff into Gemini web (Ex7).         
+      429 +>    - **3) Time saved vs doing it by hand:**                 
+      430 +>      - Estimate the realistic time saved across the 8 exerci
+          +ses (FastAPI endpoints, FFmpeg transcoding/VMAF pipelines, HLS
+          + packaging, background worker GUI, refactoring, and 254 `pytes
+          +t` tests) vs doing everything manually, grounded in the sessio
+          +n durations/timestamps in `agent_logs/` and `git log`. Be tran
+          +sparent about the time we spent reviewing, fixing and writing 
+          +our own analyses.                                             
+      431 +>    - **4) Lessons learned / When we would and wouldn't trust
+          + it:**                                                        
+      432 +>      - Concrete guidelines from Practice 2: tasks we trust t
+          +he agent with (boilerplate endpoints, repetitive `pytest` suit
+          +es, mechanical refactoring verified by regression diffs) vs wh
+          +ere human oversight is mandatory (FFmpeg codec/container edge 
+          +cases, bitrate tuning, proxy/browser testing, scope control, a
+          +nd original engineering analysis).                            
+      433 +> 3. **Constraints:**                                         
+      434 +>    - Add an "Exercise 9" section to `practice2/PROMPTS.md` w
+          +ith this prompt and an "Our review and fixes" line that says e
+          +xactly `_(To be filled in by the team.)_`.                    
+      435 +>    - Do not modify `seminar2`, `practice1`, or `first_semina
+          +r`.                                                           
+      436 +>    - Do not commit yet until we review `practice2/AI_EVALUAT
+          +ION.md`.                                                      
+      437 +                                                              
+      438 +**What the agent did**                                        
+      439 +- Read the logs, this file, the text evidence and the git hist
+          +ory, and wrote `AI_EVALUATION.md`.                            
+      440 +- Points of the prompt that the evidence did not fully support
+          +, so they were worded differently:                            
+      441 +  - No log shows the agent suggesting to auto-fill our review 
+          +sections.                                                     
+      442 +  - The nested `practice2/practice2/` folder came from the pat
+          +h we typed in `/export`. The agent moved                      
+     … +11 lines (ctrl+o to expand)
+
+● The evaluation is written and its citations and totals check out. I'm fixing
+  one sentence that said you had already reviewed it, then I'll sum up.
+
+● Bash(python3 - <<'E'
+      p='AI_EVALUATION.md'; s=open(p).read()…)
+  ⎿  # AI evaluation – Practice 2 (Codec Wars)
+
+     How the AI agent (Claude Code, Opus 5.6) performed in exercises 1 to 8
+     … +33 lines (ctrl+o to expand)
+  ⎿  Updated AI_EVALUATION.md +2 -2
+       4  `agent_logs/`, `PROMPTS.md`, `evidence/` and `git log`; each cl
+          aim says where it comes from. When
+       5  we found no evidence for something, we say so.
+       6 
+       7 -The agent wrote the first draft of this document from those sou
+         -rces, and we reviewed it. The hours                            
+       8 -in section 3 marked as estimates are not measurements.         
+       7 +The agent wrote the first draft of this document from those sou
+         +rces. Our review of it is in the                               
+       8 +Exercise 9 section of `PROMPTS.md`. The hours in section 3 mark
+         +ed as estimates are not measurements.                          
+       9 
+      10  ## 1) Where the agent shined
+      11 
+
+● practice2/AI_EVALUATION.md is ready for your review, with all four sections. I
+  also added the Exercise 9 section to PROMPTS.md, with your exact placeholder
+  line. Nothing is committed, and no other files changed. I checked that every
+  cited commit and file exists, and recalculated the time totals.
+
+  Where the evidence didn't match your prompt
+  - Offering to auto-fill your reviews: the exported logs don't show this. They
+    show the agent telling you to fill them in, so the document says no evidence
+    was found.
+  - Nested practice2/practice2/ folder: it came from the path typed in /export
+    while the session was already inside practice2/. The agent moved the file,
+    so I described it as shared responsibility.
+  - 254 tests: 125 came from Seminar 2, so only 129 are new.
+  - Apple's bitrates: they are higher than yours at 1080p and 720p, but lower at
+    360p.
+  - "Seminar 2" API title: confirmed. The agent mentioned it twice but only
+    changed it when you asked.
+
+  Time figures
+  - Measured: the agent worked for 1 h 33 min, within a total of about 3 h 25
+    min.
+  - Estimated: 35–57 hours by hand, so roughly 30–50 hours saved. These are my
+    guesses, not evidence, and are labelled as estimates. Please replace them
+    with your own.
+
+  Please check these before committing
+  - Review depth (section 3): it says your reviews were short, using the 6
+    minutes between the end of the refactor and your Ex8 review commit. It also
+    says you couldn't check every line in that time. That is my inference, so
+    correct it if you reviewed more.
+  - Your opinions (section 4): the lessons and "What we would do differently"
+    are written in your voice, but I drafted them. Make sure you agree with
+    them.
+  - Ex1 gap in PROMPTS.md: "Our review and fixes" is still empty under "First
+    task (GET /codecs)". I left it for you.
+
+✻ Baked for 2m 1s · done 11:39 PM
+
+❯ print(open("/content/Video_SCAV_Aitana_Ferran/practice2/AI_EVALUATION.md",    
+  encoding="utf-8").read())                                                     
+
+  Read 1 file (ctrl+o to expand)
+
+∷ Interrupted · What should Claude do instead?
+
+❯ In AI_EVALUATION.md, correct two sentences: (1) in "Gemini review (Ex7)",     
+  Gemini's full answer IS saved: we posted it as a comment on PR #10 together   
+  with our merge decision                                                       
+  (https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/pull/10); 
+  replace "Our only record of this is our review in PROMPTS.md: the text of     
+  Gemini's answer is not saved in the repo" accordingly. (2) In "What we would  
+  do differently", remove "and Gemini's review (Ex7)" from the evidence bullet. 
+  Do not change anything else and do not commit yet.                            
+
+● Bash(cp AI_EVALUATION.md
+      /tmp/claude-0/s/005667008471/scratchpad/eval_before.md && python3 - <<'E'
+      p='AI_EVALUATION.md'; s=open(p,encoding='utf-8').read()…)
+  ⎿  109,110c109,111
+     <   We pasted the diff into Gemini web, which approved it with minor s
+     uggestions. Our only record of this
+     … +48 lines (ctrl+o to expand)
+  ⎿  Updated AI_EVALUATION.md +4 -3
+      106    HLS or drag and drop through it. *(`agent_logs/p2_ex5_log.tx
+           t`, `agent_logs/p2_ex6_log.txt`,
+      107    `PROMPTS.md`)*
+      108  - **Gemini review (Ex7).** The GitHub bot did not respond to `
+           /gemini review`, and Copilot was not available.
+      109 -  We pasted the diff into Gemini web, which approved it with m
+          -inor suggestions. Our only record of this                     
+      110 -  is our review in `PROMPTS.md`: the text of Gemini's answer i
+          -s not saved in the repo.                                      
+      109 +  We pasted the diff into Gemini web, which approved it with m
+          +inor suggestions. Gemini's full                               
+      110 +  answer is saved as a comment on PR #10, together with our me
+          +rge decision:                                                 
+      111 +  <https://github.com/aitanasegura01-creator/Video_SCAV_Aitana
+          +_Ferran/pull/10>.                                             
+      112    *(`PROMPTS.md`, merge `eeb7d06`)*
+      113 
+      114  ## 3) Time saved vs doing it by hand
+     ...
+      197 
+      198  **What we would do differently**
+      199  - Fix one placeholder format in `AI_CONTEXT.md` from the first
+            day. *(Ex1 - Ex8)*
+      199 -- Save every piece of evidence in the repo, including the comp
+          -arison script (Ex8) and Gemini's review (Ex7).                
+      200 +- Save every piece of evidence in the repo, including the comp
+          +arison script (Ex8).                                          
+      201  - Write down our review time, and spend more of it on large ch
+           anges such as Ex6 and Ex8.
+
+● Both sentences in AI_EVALUATION.md are corrected. I changed nothing else, and
+  nothing is committed.
+
+  1. Gemini review (Ex7): it now says "Gemini's full answer is saved as a
+     comment on PR #10, together with our merge decision", followed by the link.
+     I checked the PR, and both are there: Gemini's review and your merge
+     decision are two separate comments, posted two minutes apart.
+  2. What we would do differently: the bullet now ends with "including the
+     comparison script (Ex8)."
+
+  One small mismatch remains: the introduction still says the sources are "only
+  agent_logs/, PROMPTS.md, evidence/ and git log", but the document now also
+  cites PR #10. I left it because you asked for no other changes. If you want it
+  to match, add "and PR #10" to that list.
+
+✻ Churned for 8s · done 11:41 PM
+
+❯ yes, add "and PR #10" to the sources list in the introduction. Do not commit  
+  yet.                                                                          
+
+● Bash(sed -n 1,8p AI_EVALUATION.md && cp AI_EVALUATION.md
+      /tmp/claude-0/s/005667008471/scratchpad/eval_before2.md && python3 - <<'E'
+      p='AI_EVALUATION.md'; s=open(p,en…)
+  ⎿  # AI evaluation – Practice 2 (Codec Wars)
+
+     How the AI agent (Claude Code, Opus 5.6) performed in exercises 1 to 8
+     … +17 lines (ctrl+o to expand)
+  ⎿  Updated AI_EVALUATION.md +1 -1
+      1  # AI evaluation – Practice 2 (Codec Wars)
+      2 
+      3  How the AI agent (Claude Code, Opus 5.6) performed in exercises
+         1 to 8. The sources are only
+      4 -`agent_logs/`, `PROMPTS.md`, `evidence/` and `git log`; each cla
+        -im says where it comes from. When                               
+      4 +`agent_logs/`, `PROMPTS.md`, `evidence/`, `git log` and PR #10; 
+        +each claim says where it comes from. When                       
+      5  we found no evidence for something, we say so.
+      6 
+      7  The agent wrote the first draft of this document from those sour
+         ces. Our review of it is in the
+
+● Done. The introduction of AI_EVALUATION.md now lists the sources as
+  "agent_logs/, PROMPTS.md, evidence/, git log and PR #10". I changed the
+  earlier "and" to a comma so the list reads correctly; nothing else changed.
+
+  Nothing is committed. Before you commit, "Our review and fixes" for Exercise 9
+  in PROMPTS.md is still yours to fill in, and the introduction of the
+  evaluation points readers to it.
+
+✻ Crunched for 4s · done 11:42 PM
