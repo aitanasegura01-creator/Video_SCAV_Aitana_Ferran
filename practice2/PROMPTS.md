@@ -403,3 +403,51 @@ The refactoring improved overall modularity and reduced code size and complexity
 - In `ex8_after.txt` the tests were run in two halves at the same time, as `/verify` does, and the
   coverage was combined. In `ex8_before.txt` they were run at once.
 - Not tested: the web GUI in a browser. Its files did not change.
+
+## Exercise 9 - AI evaluation
+
+**Prompt**
+> Exercise 9 of Practice 2: Create `practice2/AI_EVALUATION.md`, an honest, evidence-based evaluation of how the AI agent performed throughout Practice 2.
+>
+> Follow these strict rules and structure:
+> 1. **Strict Grounding & Citations (No Hallucinations):**
+>    - Base the entire document **ONLY** on real evidence found in `practice2/agent_logs/`, `practice2/PROMPTS.md`, `practice2/evidence/` and the `git log` history.
+>    - **Do NOT invent metrics, timestamps, errors, or examples.** Every claim must cite the exercise number and the corresponding log, commit or evidence file (e.g., `(Ex3, agent_logs/p2_ex3_log.txt)`). If you cannot find evidence for one of the points below, leave it out or say so explicitly.
+>    - Write in English using first-person plural ("we", "our").
+> 2. **Required Sections:**
+>    - **1) Where the agent shined:**
+>      - Catching and fixing the `libvmaf` WebM timestamp misalignment bug where an exact copy scored ~91 instead of 98.78, resolved via `ts_sync_mode=nearest` (Ex3).
+>      - Identifying that single-pass VP9 overshot the target bitrate (1656 kbit/s) and switching to two-pass encoding with maxrate/bufsize constraints to hit 999 kbit/s (Ex3).
+>      - Fact-checking and correcting two false premises in our initial encoding ladder justification: there is no uniform 1.8x step ratio, and Apple's HLS authoring guidelines use higher bitrates (Ex4).
+>      - Detecting and fixing an orphaned FFmpeg process left running after a job was stopped (Ex6).
+>      - Verifying behavioral equivalence during refactoring by comparing 242 pre- and post-refactor API responses, the OpenAPI schema, and all 129 FFmpeg commands (Ex8).
+>      *(Add any other verified wins documented in `agent_logs/` or `PROMPTS.md` with exact citations.)*
+>    - **2) Where it failed or we had to correct it:**
+>      - Exporting logs into nested/wrong directories (`practice2/practice2/`) and misnumbering the Ex1 task log as "Exercise 2"; also check in the logs whether the API title still said "Seminar 2" and include it only if confirmed (Ex1).
+>      - Using inconsistent placeholder formats across exercises ("To be filled" vs `TODO`), and repeatedly suggesting to auto-fill the review/analysis sections that we had to write ourselves.
+>      - Environment limitations we had to work around manually: the agent could not test the web GUI through Google Colab's proxy (Ex5/Ex6), and the GitHub `/gemini review` bot did not respond, so we pasted the diff into Gemini web (Ex7).
+>    - **3) Time saved vs doing it by hand:**
+>      - Estimate the realistic time saved across the 8 exercises (FastAPI endpoints, FFmpeg transcoding/VMAF pipelines, HLS packaging, background worker GUI, refactoring, and 254 `pytest` tests) vs doing everything manually, grounded in the session durations/timestamps in `agent_logs/` and `git log`. Be transparent about the time we spent reviewing, fixing and writing our own analyses.
+>    - **4) Lessons learned / When we would and wouldn't trust it:**
+>      - Concrete guidelines from Practice 2: tasks we trust the agent with (boilerplate endpoints, repetitive `pytest` suites, mechanical refactoring verified by regression diffs) vs where human oversight is mandatory (FFmpeg codec/container edge cases, bitrate tuning, proxy/browser testing, scope control, and original engineering analysis).
+> 3. **Constraints:**
+>    - Add an "Exercise 9" section to `practice2/PROMPTS.md` with this prompt and an "Our review and fixes" line that says exactly `_(To be filled in by the team.)_`.
+>    - Do not modify `seminar2`, `practice1`, or `first_seminar`.
+>    - Do not commit yet until we review `practice2/AI_EVALUATION.md`.
+
+**What the agent did**
+- Read the logs, this file, the text evidence and the git history, and wrote `AI_EVALUATION.md`.
+- Points of the prompt that the evidence did not fully support, so they were worded differently:
+  - No log shows the agent suggesting to auto-fill our review sections.
+  - The nested `practice2/practice2/` folder came from the path we typed in `/export`. The agent moved
+    the file.
+  - Only 129 of the 254 tests are new: 125 came from Seminar 2.
+- The hours of doing it by hand are a subjective estimate of the agent, for us to check. The agent
+  times and the dates come from the logs and the commits.
+
+**Our review and fixes**
+_(To be filled in by the team.)_
+
+**How it was verified**
+- The figures were compared with the logs, the evidence files and `git show --shortstat`.
+- No code was changed, so the tests were not run again.
