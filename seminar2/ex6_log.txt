@@ -1,0 +1,324 @@
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran/seminar2
+
+▎ Talk with Claude out loud · /voice call
+
+❯ /clear                                                                        
+
+❯ Exercise 6 of the seminar (Track counter): Create an endpoint that reads an   
+  .mp4 file and returns a JSON indicating the total number of tracks            
+  (track_count) along with a list containing the index, type (codec_type, e.g., 
+  video/audio), and codec (codec_name, e.g., h264, aac, mp3, ac3) of each       
+  track.                                                                        
+  Use ffprobe (-print_format json -show_streams) and follow our existing        
+  project structure (put the endpoint route in app/ and the track inspection    
+  logic in services/).                                                          
+                                                                                
+  Test this new endpoint using the multi-track .mp4 file generated in Exercise  
+  5 (which contains 1 video track and 3 audio tracks: AAC, MP3, and AC3;        
+  generate it again by calling the Exercise 5 endpoint on bbb_20s.mp4) and save 
+  the formatted JSON response as evidence in                                    
+  seminar2/screenshots/ex6_tracks.json.                                         
+  Add tests with pytest verifying:                                              
+  1. A single-track or standard video file response.                            
+  2. A multi-track .mp4 file response (verifying track_count == 4 and the exact 
+  types and codecs of all tracks).                                              
+  3. Error handling (returning HTTP 400 or 422 if the file does not exist or is 
+  invalid).                                                                     
+                                                                                
+  Update PROMPTS.md with the prompt and verification summary for Exercise 6. Do 
+  not touch practice1 or first_seminar.                                         
+
+  Ran 3 shell commands · 1 failed (ctrl+o to expand)
+
+● The existing probe_json wrapper already runs -show_streams with JSON output,
+  so I'll reuse it.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2
+      cat > services/tracks.py <<'E'…)
+  ⎿  {
+       "status": "ok"
+     }
+     … +40 lines (ctrl+o to expand)
+  ⎿  Created services/tracks.py +27
+       1 +"""Exercise: count and describe the tracks of an MP4 container 
+         +with ffprobe."""                                               
+       2 +                                                               
+       3 +from typing import Any                                         
+       4 +                                                               
+       5 +from services.ffmpeg import FFmpegError, probe_json            
+       6 +                                                               
+       7 +                                                               
+       8 +def get_tracks(path: str) -> dict[str, Any]:                   
+       9 +    """Return the number of tracks of an MP4 file and a descrip
+         +tion of each one.                                              
+      10 +                                                               
+      11 +    ``codec_name`` is ``None`` when ffprobe does not know the c
+         +odec (e.g. the                                                 
+      12 +    timecode tracks written by some cameras).                  
+      13 +    """                                                        
+      14 +    info = probe_json(path)                                    
+      15 +    # ffprobe also opens images and even .txt files, so check t
+         +he container.                                                  
+      16 +    # The whole MP4/MOV family shares the name "mov,mp4,m4a,3gp
+         +,3g2,mj2".                                                     
+      17 +    if "mp4" not in info["format"]["format_name"].split(","):  
+      18 +        raise FFmpegError("the file is not an MP4 container")  
+      19 +    tracks = [                                                 
+      20 +        {                                                      
+      21 +            "index": stream["index"],                          
+      22 +            "codec_type": stream.get("codec_type"),            
+      23 +            "codec_name": stream.get("codec_name"),            
+      24 +        }                                                      
+      25 +        for stream in info["streams"]                          
+      26 +    ]                                                          
+      27 +    return {"track_count": len(tracks), "tracks": tracks}      
+  ⎿  Updated app/main.py +15
+      13  from services.container import build_container
+      14  from services.ffmpeg import FFmpegError
+      15  from services.resolution import change_resolution, get_resoluti
+          on
+      16 +from services.tracks import get_tracks                         
+      17  from services.video_info import get_video_info
+      18 
+      19  app = FastAPI(
+     ...
+      183          filename=f"{stem}_container.mp4",
+      184          background=cleanup,  # delete the temp folder after se
+           nding the file
+      185      )
+      186 +                                                              
+      187 +                                                              
+      188 +@app.post("/tracks")                                          
+      189 +def count_tracks(                                             
+      190 +    video: UploadFile = File(..., description="MP4 file to ins
+          +pect"),                                                       
+      191 +) -> dict[str, Any]:                                          
+      192 +    """Return how many tracks the uploaded MP4 has, with the t
+          +ype and codec of each."""                                     
+      193 +    workdir = tempfile.mkdtemp(prefix="s2_tracks_")           
+      194 +    try:                                                      
+      195 +        return get_tracks(_save_upload(video, workdir))       
+      196 +    except FFmpegError as exc:                                
+      197 +        raise HTTPException(status_code=400, detail=f"FFmpeg e
+          +rror: {exc.stderr}") from exc                                 
+      198 +    finally:  # only JSON is returned, so the file can be dele
+          +ted right away                                                
+      199 +        shutil.rmtree(workdir, ignore_errors=True)            
+  ⎿  Updated README.md +3
+      14  | POST | `/chroma/compare` | Generates the three versions and r
+          eturns JSON with the size of each one (bytes and MB = 10^6 byte
+          s) and the % difference relative to the original. |
+      15  | POST | `/video-info` | Returns JSON with the video's codec, p
+          rofile, level, bitrate (video stream and whole file, bit/s), fp
+          s, pixel format, resolution and duration (s). Values the file d
+          oes not provide are `null`. |
+      16  | POST | `/bbb-container` | Cuts the first `duration` seconds (
+          default 20, 1–600, anything else → 422) and returns one MP4 wit
+          h 4 tracks: the original video (copied) + AAC mono + MP3 stereo
+           96 kb/s + AC3, all encoded from the first audio track. The aud
+          io is first exported to three temporary files (`.aac`, `.mp3`,
+          `.ac3`), which are then packaged with the video. |
+      17 +| POST | `/tracks` | Returns JSON with the number of tracks of 
+         +an MP4 (`track_count`) and the `index`, `codec_type` and `codec
+         +_name` of each one. Files that are not MP4/MOV → 400. |        
+      18 
+      19  ```bash
+      20  curl http://localhost:8000/health
+     ...
+      38  curl -X POST http://localhost:8000/bbb-container \
+      39    -F "video=@/content/drive/MyDrive/S2_videos/bbb_1080p.mp4" \
+      40    -F duration=20 -o bbb_container.mp4
+      41 +# number of tracks, with the type and codec of each one        
+      42 +curl -X POST http://localhost:8000/tracks -F "video=@bbb_contai
+         +ner.mp4"                                                       
+      43  ```
+  ⎿  Created tests/test_tracks.py +120
+        1 +"""Tests for the POST /tracks endpoint (track counter)."""    
+        2 +                                                              
+        3 +from pathlib import Path                                      
+        4 +import sys                                                    
+        5 +                                                              
+        6 +import pytest                                                 
+        7 +from fastapi.testclient import TestClient                     
+        8 +                                                              
+        9 +# Add seminar2/ to the path so tests work from the repo root o
+          +r from seminar2/                                              
+       10 +SEMINAR2_ROOT = Path(__file__).resolve().parents[1]           
+       11 +if str(SEMINAR2_ROOT) not in sys.path:                        
+       12 +    sys.path.insert(0, str(SEMINAR2_ROOT))                    
+       13 +                                                              
+       14 +from app.main import app                                      
+       15 +from services.ffmpeg import run_ffmpeg                        
+       16 +                                                              
+       17 +client = TestClient(app)                                      
+       18 +                                                              
+       19 +VIDEO_INPUT = ["-f", "lavfi", "-i", "testsrc=size=320x240:rate
+          +=25:duration=1"]                                              
+       20 +AUDIO_INPUT = ["-f", "lavfi", "-i", "sine=frequency=440:durati
+          +on=1"]                                                        
+       21 +H264 = ["-c:v", "libx264", "-pix_fmt", "yuv420p"]             
+       22 +                                                              
+       23 +                                                              
+       24 +@pytest.fixture(scope="module")                               
+       25 +def standard_video(tmp_path_factory: pytest.TempPathFactory) -
+          +> Path:                                                       
+       26 +    """Generate a 1 s MP4 with one H.264 track and one AAC tra
+          +ck."""                                                        
+       27 +    path = tmp_path_factory.mktemp("media") / "standard.mp4"  
+       28 +    run_ffmpeg([*VIDEO_INPUT, *AUDIO_INPUT, *H264, "-c:a", "aa
+          +c", str(path)])                                               
+       29 +    return path                                               
+       30 +                                                              
+       31 +                                                              
+       32 +def _post(video: Path):                                       
+       33 +    """Send ``video`` to /tracks."""                          
+       34 +    with open(video, "rb") as fh:                             
+       35 +        return client.post("/tracks", files={"video": (video.n
+          +ame, fh, "video/mp4")})                                       
+       36 +                                                              
+       37 +                                                              
+       38 +def test_tracks_single_track_video(tmp_path: Path) -> None:   
+       39 +    """A video without audio has only one track."""           
+       40 +    path = tmp_path / "single.mp4"                            
+     … +80 lines (ctrl+o to expand)
+  ⎿  Created screenshots/ex6_tracks.json +25
+       1 +{                                                              
+       2 +    "track_count": 4,                                          
+       3 +    "tracks": [                                                
+       4 +        {                                                      
+       5 +            "index": 0,                                        
+       6 +            "codec_type": "video",                             
+       7 +            "codec_name": "h264"                               
+       8 +        },                                                     
+       9 +        {                                                      
+      10 +            "index": 1,                                        
+      11 +            "codec_type": "audio",                             
+      12 +            "codec_name": "aac"                                
+      13 +        },                                                     
+      14 +        {                                                      
+      15 +            "index": 2,                                        
+      16 +            "codec_type": "audio",                             
+      17 +            "codec_name": "mp3"                                
+      18 +        },                                                     
+      19 +        {                                                      
+      20 +            "index": 3,                                        
+      21 +            "codec_type": "audio",                             
+      22 +            "codec_name": "ac3"                                
+      23 +        }                                                      
+      24 +    ]                                                          
+      25 +}                                                              
+  ⎿  (timeout 10m)
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2
+      cat >> PROMPTS.md <<'E'…)
+  ⎿   seminar2/PROMPTS.md  | 34 ++++++++++++++++++++++++++++++++++
+      seminar2/README.md   |  3 +++
+      seminar2/app/main.py | 15 +++++++++++++++
+     … +9 lines (ctrl+o to expand)
+  ⎿  Updated PROMPTS.md +34
+      189    the video was not altered.
+      190  - Sync check with a synthetic video whose audio starts 0.5 s l
+           ate: the three tracks also start at about 0.5 s
+      191    (0.49-0.51 s).
+      192 +                                                              
+      193 +---                                                           
+      194 +                                                              
+      195 +## Exercise 6 - Track counter (`POST /tracks`)                
+      196 +                                                              
+      197 +**Prompt**                                                    
+      198 +> Exercise 6 of the seminar (Track counter): Create an endpoin
+          +t that reads an `.mp4` file and returns a JSON indicating the 
+          +total number of tracks (`track_count`) along with a list conta
+          +ining the index, type (`codec_type`, e.g., video/audio), and c
+          +odec (`codec_name`, e.g., h264, aac, mp3, ac3) of each track. 
+      199 +> Use `ffprobe` (`-print_format json -show_streams`) and follo
+          +w our existing project structure (put the endpoint route in `a
+          +pp/` and the track inspection logic in `services/`).          
+      200 +>                                                             
+      201 +> Test this new endpoint using the multi-track `.mp4` file gen
+          +erated in Exercise 5 (which contains 1 video track and 3 audio
+          + tracks: AAC, MP3, and AC3; generate it again by calling the E
+          +xercise 5 endpoint on bbb_20s.mp4) and save the formatted JSON
+          + response as evidence in `seminar2/screenshots/ex6_tracks.json
+          +`.                                                            
+      202 +> Add tests with `pytest` verifying:                          
+      203 +> 1. A single-track or standard video file response.          
+      204 +> 2. A multi-track `.mp4` file response (verifying `track_coun
+          +t == 4` and the exact types and codecs of all tracks).        
+      205 +> 3. Error handling (returning HTTP 400 or 422 if the file doe
+          +s not exist or is invalid).                                   
+      206 +>                                                             
+      207 +> Update `PROMPTS.md` with the prompt and verification summary
+          + for Exercise 6. Do not touch `practice1` or `first_seminar`. 
+      208 +                                                              
+      209 +**What the agent did**                                        
+      210 +- `services/tracks.py`: `get_tracks` reads the ffprobe JSON wi
+          +th the existing `probe_json` wrapper (`-of json` is the       
+      211 +  same option as `-print_format json`) and keeps the index, ty
+          +pe and codec of each stream.                                  
+      212 +- `app/main.py`: `POST /tracks` returns the JSON.             
+      213 +- Files that are not MP4/MOV are rejected with 400, because ff
+          +probe also opens images and even some `.txt` files.           
+      214 +  This also rejects valid videos in other containers, such as 
+          +MKV.                                                          
+      215 +- `tests/test_tracks.py`: 10 tests (one track, video + audio, 
+          +the 4 tracks of a file made with `/bbb-container`, and        
+      216 +  errors: missing, empty, text, corrupted and image files).   
+      217 +                                                              
+      218 +**What we had to fix by hand**                                
+      219 +- _TODO (Aitana & Ferran): fill in after reviewing._          
+      220 +                                                              
+      221 +**How it was verified**                                       
+      222 +- `pytest seminar2/tests` -> 70 passed.                       
+      223 +- Run by the agent through the HTTP API: `/bbb-container` with
+          + `bbb_20s.mp4` (20 s), and then `/tracks` with the            
+      224 +  returned MP4 (`screenshots/ex6_tracks.json`): `track_count` 
+          +4, with video h264 and audio aac, mp3 and ac3. The            
+      225 +  values match the direct `ffprobe` output.                   
+
+● Exercise 6 is done: POST /tracks takes an uploaded MP4 and returns track_count
+  plus the index, type and codec of each track. The full test suite passes (70
+  tests, 10 of them new).
+
+  Real check: I ran the server, called /bbb-container on bbb_20s.mp4 for 20 s,
+  and sent the resulting MP4 to /tracks. The values match running ffprobe
+  directly on the file. The JSON is saved in screenshots/ex6_tracks.json:
+
+  ┌───────┬───────┬───────┐
+  │ Index │ Type  │ Codec │
+  ├───────┼───────┼───────┤
+  │ 0     │ video │ h264  │
+  ├───────┼───────┼───────┤
+  │ 1     │ audio │ aac   │
+  ├───────┼───────┼───────┤
+  │ 2     │ audio │ mp3   │
+  ├───────┼───────┼───────┤
+  │ 3     │ audio │ ac3   │
+  └───────┴───────┴───────┘
+
+  Code: the route is in app/main.py and the logic is in services/tracks.py. It
+  reuses our existing ffprobe wrapper, whose -of json is the same option as
+  -print_format json.
+
+  Tests: tests/test_tracks.py covers:
+  - a video with one track
+  - a normal video with audio
+  - the 4-track file, created by calling the Exercise 5 endpoint
+  - errors: a missing upload returns 422; empty, text, corrupted and image files
+    return 400
+
+  MP4/MOV only: /tracks returns 400 for any other format. I added this check
+  because ffprobe also opens images and can open some text files, which would
+  otherwise count as having tracks. It also means valid MKV videos are rejected.
+
+  Left for you:
+  - In PROMPTS.md, the "What we had to fix by hand" part of Exercise 6 is a TODO
+    for you two to fill in.
+  - The agent log for this exercise still needs exporting to agent_logs/.
+
+  I also added the endpoint and a curl example to README.md. Nothing is
+  committed, and practice1 and first_seminar are untouched.
+
+✻ Brewed for 1m 15s · done 5:37 PM
