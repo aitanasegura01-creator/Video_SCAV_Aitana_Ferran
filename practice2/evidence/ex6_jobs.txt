@@ -1,0 +1,139 @@
+Exercise 6 - Real calls to POST /jobs and GET /jobs/{job_id}
+bbb_6s.mp4: 6 s of bbb_20s.mp4 (1920x1080). tiny.mp4: 1 s at 426x240.
+
+$ curl -F video=@bbb_6s.mp4 -F action=ladder http://localhost:8000/jobs
+{"job_id":"3fcdf34d708e453d953a8852b6b28b08","action":"ladder","status":"queued","progress":0.0,"current_step":"Waiting in the queue","result":null,"error":null}
+$ curl http://localhost:8000/jobs/3fcdf34d708e453d953a8852b6b28b08   (about every 2 s)
+  0 s | running   |   0.0 % | Starting
+  3 s | running   |   0.0 % | Encoding 1080p (1/4)
+  5 s | running   |   8.4 % | Encoding 1080p (1/4)
+  7 s | running   |  14.7 % | Encoding 1080p (1/4)
+ 10 s | running   |  20.3 % | Encoding 1080p (1/4)
+ 12 s | running   |  28.7 % | Encoding 1080p (1/4)
+ 14 s | running   |  38.1 % | Encoding 1080p (1/4)
+ 16 s | running   |  40.9 % | Encoding 720p (2/4)
+ 18 s | running   |  51.9 % | Encoding 720p (2/4)
+ 20 s | running   |  63.2 % | Encoding 720p (2/4)
+ 23 s | running   |  68.2 % | Encoding 480p (3/4)
+ 25 s | running   |  72.8 % | Encoding 480p (3/4)
+ 27 s | running   |  78.5 % | Encoding 480p (3/4)
+ 30 s | running   |  86.4 % | Encoding 360p (4/4)
+ 32 s | running   |  86.4 % | Encoding 360p (4/4)
+ 34 s | running   |  91.6 % | Encoding 360p (4/4)
+ 36 s | completed | 100.0 % | Completed
+{
+    "job_id": "3fcdf34d708e453d953a8852b6b28b08",
+    "action": "ladder",
+    "status": "completed",
+    "progress": 100.0,
+    "current_step": "Completed",
+    "result": {
+        "renditions": [
+            {
+                "name": "1080p",
+                "width": 1920,
+                "height": 1080,
+                "target_bitrate_kbps": 4500,
+                "maxrate_kbps": 4815,
+                "size_bytes": 3606489,
+                "file": "1080p.mp4",
+                "url": "/outputs/3fcdf34d708e453d953a8852b6b28b08/1080p.mp4"
+            },
+            {
+                "name": "720p",
+                "width": 1280,
+                "height": 720,
+                "target_bitrate_kbps": 2500,
+                "maxrate_kbps": 2675,
+                "size_bytes": 2094757,
+                "file": "720p.mp4",
+                "url": "/outputs/3fcdf34d708e453d953a8852b6b28b08/720p.mp4"
+            },
+            {
+                "name": "480p",
+                "width": 854,
+                "height": 480,
+                "target_bitrate_kbps": 1000,
+                "maxrate_kbps": 1070,
+                "size_bytes": 886346,
+                "file": "480p.mp4",
+                "url": "/outputs/3fcdf34d708e453d953a8852b6b28b08/480p.mp4"
+            },
+            {
+                "name": "360p",
+                "width": 640,
+                "height": 360,
+                "target_bitrate_kbps": 600,
+                "maxrate_kbps": 642,
+                "size_bytes": 565280,
+                "file": "360p.mp4",
+                "url": "/outputs/3fcdf34d708e453d953a8852b6b28b08/360p.mp4"
+            }
+        ]
+    },
+    "error": null
+}
+
+$ curl -F video=@tiny.mp4 -F action=convert -F codec=av1 http://localhost:8000/jobs
+{"job_id":"37b0c4e5ffa7403985603084508ee4d0","action":"convert","status":"queued","progress":0.0,"current_step":"Waiting in the queue","result":null,"error":null}
+$ curl http://localhost:8000/jobs/37b0c4e5ffa7403985603084508ee4d0   (about every 2 s)
+  0 s | running   |     0 % | Encoding AV1
+  2 s | completed | 100.0 % | Completed
+{
+    "job_id": "37b0c4e5ffa7403985603084508ee4d0",
+    "action": "convert",
+    "status": "completed",
+    "progress": 100.0,
+    "current_step": "Completed",
+    "result": {
+        "renditions": [
+            {
+                "name": "av1",
+                "width": 426,
+                "height": 240,
+                "size_bytes": 78123,
+                "file": "av1.mp4",
+                "url": "/outputs/37b0c4e5ffa7403985603084508ee4d0/av1.mp4"
+            }
+        ]
+    },
+    "error": null
+}
+
+$ curl -F video=@tiny.mp4 -F action=hls http://localhost:8000/jobs
+{"job_id":"8ce91e64ecbb4721a39f2d55df430ba4","action":"hls","status":"queued","progress":0.0,"current_step":"Waiting in the queue","result":null,"error":null}
+$ curl http://localhost:8000/jobs/8ce91e64ecbb4721a39f2d55df430ba4   (about every 2 s)
+  0 s | running   |   0.0 % | Starting
+  2 s | completed | 100.0 % | Completed
+{
+    "job_id": "8ce91e64ecbb4721a39f2d55df430ba4",
+    "action": "hls",
+    "status": "completed",
+    "progress": 100.0,
+    "current_step": "Completed",
+    "result": {
+        "stream_id": "8ce91e64ecbb4721a39f2d55df430ba4",
+        "master_url": "/hls/8ce91e64ecbb4721a39f2d55df430ba4/master.m3u8",
+        "player_url": "/player?src=/hls/8ce91e64ecbb4721a39f2d55df430ba4/master.m3u8",
+        "renditions": [
+            {
+                "name": "240p",
+                "width": 426,
+                "height": 240,
+                "target_bitrate_kbps": 600,
+                "bandwidth": 570016,
+                "average_bandwidth": 570016,
+                "codecs": "avc1.640015,mp4a.40.2",
+                "segments": 1,
+                "playlist": "240p.m3u8",
+                "playlist_url": "/hls/8ce91e64ecbb4721a39f2d55df430ba4/240p.m3u8"
+            }
+        ]
+    },
+    "error": null
+}
+
+== Errors ==
+Unknown job:        {"detail":"unknown job_id"} (HTTP 404)
+Convert, no codec:  {"detail":"codec is required when action is convert"} (HTTP 422)
+Not a video:        {"detail":"FFmpeg error: [mov,mp4,m4a,3gp,3g2,mj2 @ 0x56c15aec6540] moov atom not found\n/tmp/p2_job_xs7qgazc/input.mp4: Invalid data found when processing input"} (HTTP 400)

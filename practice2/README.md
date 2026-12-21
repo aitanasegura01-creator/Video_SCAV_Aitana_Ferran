@@ -55,6 +55,55 @@ is at `http://localhost:8000/docs`.
   curl http://localhost:8000/hls/<stream_id>/master.m3u8
   ```
 
+- `GET /` – web GUI: upload a video, choose convert, ladder or HLS, follow the progress and play the
+  result. Plain HTML, CSS and JavaScript in `app/static/`, without a build step.
+- `POST /jobs` – the work of `/convert`, `/ladder` or `/hls` in the background: `action` is `convert`
+  (with `codec`), `ladder` or `hls`. It answers at once (HTTP 202) with a `job_id`. The jobs run one
+  at a time, in order.
+- `GET /jobs/<job_id>` – `status` (`queued`, `running`, `completed`, `failed`), `progress` (0-100,
+  measured with FFmpeg's `-progress`), `current_step`, `result` (URLs and data of the files) and
+  `error`. The jobs are kept in memory, so they are lost when the server stops.
+- `GET /outputs/<job_id>/<file>` – static files of the convert and ladder jobs. They are kept in
+  `jobs_output/` (ignored by git): delete its content to free the space. The HLS ones are in `/hls/`.
+
+  ```bash
+  curl -F video=@input.mp4 -F action=convert -F codec=av1 http://localhost:8000/jobs
+  curl -F video=@input.mp4 -F action=ladder http://localhost:8000/jobs
+  curl http://localhost:8000/jobs/<job_id>
+  ```
+
+## Web GUI in Google Colab
+
+Run these **cells in the notebook** (not in the terminal), with the real path of the repo:
+
+1. Install the dependencies and start the server in the background:
+
+   ```python
+   !pip install -q -r /content/Video_SCAV_Aitana_Ferran/practice2/requirements.txt
+   import subprocess
+   server = subprocess.Popen(
+       ["python", "-m", "uvicorn", "app.main:app", "--port", "8000"],
+       cwd="/content/Video_SCAV_Aitana_Ferran/practice2",
+   )
+   ```
+2. Wait a few seconds and open the GUI:
+
+   ```python
+   from google.colab import output
+   output.serve_kernel_port_as_window(8000)  # link to a new tab
+   ```
+
+   If the tab does not load (some browsers block the cookies it needs), show it in the notebook:
+
+   ```python
+   output.serve_kernel_port_as_iframe(8000, height=1100)
+   ```
+3. Stop the server at the end with `server.terminate()`. The encoding in progress stops too.
+
+The file is uploaded from our computer, so `bbb_20s.mp4` has to be downloaded from Drive first. Use
+short clips: the 20 s one takes between one and a few minutes. H.265 is not supported by every
+browser: if it cannot play the result, the page says so and the file can be downloaded.
+
 ## HLS player in Google Colab
 
 The server runs in the Colab machine, so `localhost` does not work in our browser: Colab has to

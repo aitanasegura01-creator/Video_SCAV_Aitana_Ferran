@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codec Wars - video converter and streaming</title>
+<!-- All the URLs are relative (without "/" at the start), so the page works behind a proxy -->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="static/styles.css">
+<!-- hls.js (Apache 2.0), https://github.com/video-dev/hls.js. The version is fixed and the browser
+     checks its hash, so the CDN cannot give us a different file. -->
+<script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js"
+        integrity="sha384-OYXwUsBNRex9vwWB4Qxhv5BJQXmysScivKT6Q/AC3xiCOcczxtUcVMrTZ4DbM7M2"
+        crossorigin="anonymous"></script>
+<script defer src="static/hls_player.js"></script>
+<script defer src="static/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Codec Wars</h1>
+  <p>Convert a video, build its encoding ladder or stream it with HLS.</p>
+</header>
+
+<main>
+  <form id="job-form" class="card">
+    <h2>New job</h2>
+
+    <label id="dropzone" class="dropzone">
+      <input id="file" type="file" accept="video/*,.mkv" class="visually-hidden">
+      <strong id="file-name">Choose a video or drop it here</strong>
+      <span id="file-size">MP4, MOV, MKV, WebM...</span>
+    </label>
+
+    <fieldset>
+      <legend>What to do</legend>
+      <label class="option">
+        <input type="radio" name="action" value="convert" checked>
+        <span><strong>Convert</strong><small>One file with another codec</small></span>
+      </label>
+      <label class="option">
+        <input type="radio" name="action" value="ladder">
+        <span><strong>Encoding ladder</strong>
+          <small>H.264 at 1080p, 720p, 480p and 360p, without upscaling</small></span>
+      </label>
+      <label class="option">
+        <input type="radio" name="action" value="hls">
+        <span><strong>HLS adaptive stream</strong>
+          <small>The ladder in segments: the quality follows the network</small></span>
+      </label>
+    </fieldset>
+
+    <fieldset id="codecs" class="pills">
+      <legend>Codec</legend>
+      <label><input type="radio" name="codec" value="vp8" checked><span>VP8</span></label>
+      <label><input type="radio" name="codec" value="vp9"><span>VP9</span></label>
+      <label><input type="radio" name="codec" value="h265"><span>H.265</span></label>
+      <label><input type="radio" name="codec" value="av1"><span>AV1</span></label>
+    </fieldset>
+
+    <button id="start" class="primary" disabled>Start</button>
+  </form>
+
+  <section class="card" aria-labelledby="result-title">
+    <h2 id="result-title">Result</h2>
+    <p id="empty" class="muted">The progress and the player will appear here.</p>
+
+    <div id="job" hidden>
+      <div class="progress-text">
+        <span id="step" aria-live="polite"></span>
+        <strong id="percent"></strong>
+      </div>
+      <progress id="progress" max="100" value="0" aria-label="Job progress"></progress>
+      <p id="job-error" class="error" role="alert"></p>
+    </div>
+
+    <div id="output" hidden>
+      <video id="video" controls muted loop playsinline></video>
+
+      <!-- Convert and ladder: one button per rendition -->
+      <div id="file-controls">
+        <div id="renditions" class="pills" role="group" aria-label="Rendition"></div>
+        <p id="file-info" class="muted"></p>
+        <a id="download" class="button" download>Download</a>
+      </div>
+
+      <!-- HLS: the options of the selector are the renditions of the stream -->
+      <div id="hls-controls">
+        <div class="bar">
+          <label for="quality">Quality</label>
+          <select id="quality" disabled><option value="-1">Auto</option></select>
+          <span>Now playing <span id="playing" class="badge" aria-live="polite">-</span></span>
+        </div>
+        <p id="stats" class="muted"></p>
+        <a id="player-link" class="button" target="_blank" rel="noopener">Open in the full player</a>
+      </div>
+      <p id="player-error" class="error" role="alert"></p>
+    </div>
+  </section>
+
+  <section class="card wide" aria-labelledby="wars-title">
+    <h2 id="wars-title">Codec wars: our results</h2>
+    <div class="table-scroll">
+      <!-- Values of evidence/ex3_codec_wars.json (a test checks that they are the same) -->
+      <table>
+        <thead>
+          <tr><th scope="col">Codec</th><th scope="col">VMAF</th>
+              <th scope="col">Size (MB)</th><th scope="col">Encoding time (s)</th></tr>
+        </thead>
+        <tbody id="codec-wars">
+          <tr><th scope="row">VP8</th><td>73.06</td><td>3.04</td><td class="best">40.45</td></tr>
+          <tr><th scope="row">VP9</th><td>92.02</td><td class="best">2.84</td><td>260.11</td></tr>
+          <tr><th scope="row">H.265</th><td>92.66</td><td>3.01</td><td>98.21</td></tr>
+          <tr><th scope="row">AV1</th><td class="best">93.43</td><td>2.99</td><td>57.88</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">20 s of Big Buck Bunny (1080p) with a target of 1000 kbit/s, on 2 CPU cores.
+      The best value of each column is in green. VP9 used two passes and the others one, and the
+      speed presets are not equivalent, so the times are not only due to the codec.</p>
+  </section>
+</main>
+</body>
+</html>

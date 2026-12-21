@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any
 
-from services.ffmpeg import FFmpegError, probe_json, run_ffmpeg
+from services.ffmpeg import FFmpegError, StepCallback, probe_json, run_ffmpeg
 from services.ladder import KEYFRAME_INTERVAL, build_ladder
 
 MASTER_PLAYLIST = "master.m3u8"
@@ -12,6 +12,9 @@ MASTER_PLAYLIST = "master.m3u8"
 # after it. See RFC 6381, section 3.3: https://www.rfc-editor.org/rfc/rfc6381#section-3.3
 H264_PROFILES = {"Constrained Baseline": "42C0", "Main": "4D40", "High": "6400"}
 AAC_LC_CODEC = "mp4a.40.2"
+
+# Part of the progress that is encoding the ladder. The rest is packaging, which is only a copy.
+LADDER_SHARE = 0.95
 
 
 def _package_rendition(input_path: str, output_dir: Path, name: str) -> Path:
@@ -99,7 +102,12 @@ def build_master_playlist(renditions: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_hls(input_path: str, ladder_dir: str, output_dir: str) -> list[dict[str, Any]]:
+def build_hls(
+    input_path: str,
+    ladder_dir: str,
+    output_dir: str,
+    on_progress: StepCallback | None = None,
+) -> list[dict[str, Any]]:
     """Write in ``output_dir`` the HLS stream of ``input_path`` and describe its renditions.
 
     The MP4 files of the ladder are written in ``ladder_dir`` and are not needed afterwards.
@@ -109,9 +117,23 @@ def build_hls(input_path: str, ladder_dir: str, output_dir: str) -> list[dict[st
     Each rendition has its name, size, target bitrate (kbit/s), measured bandwidths (bit/s),
     codecs, number of segments and playlist name. Raises ``FFmpegError`` if the input is not a
     video or FFmpeg fails.
+
+    ``on_progress`` is called with the part already done, from 0 to 1, and the current step.
     """
+    def report_ladder(fraction: float, step: str) -> None:
+        """Report the progress of the ladder as a part of the whole work."""
+        if on_progress:
+            on_progress(fraction * LADDER_SHARE, step)
+
+    # Without a callback the ladder gets None, so it runs FFmpeg without measuring anything
+    rungs = build_ladder(input_path, ladder_dir, report_ladder if on_progress else None)
     renditions = []
-    for rung in build_ladder(input_path, ladder_dir):
+    for index, rung in enumerate(rungs):
+        if on_progress:
+            on_progress(
+                LADDER_SHARE + (1 - LADDER_SHARE) * index / len(rungs),
+                f"Packaging {rung['name']} ({index + 1}/{len(rungs)})",
+            )
         playlist = _package_rendition(rung["path"], Path(output_dir), rung["name"])
         segments = _read_segments(playlist)
         bandwidth, average_bandwidth = get_bandwidth(segments)

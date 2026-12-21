@@ -1,4 +1,5 @@
 fastapi>=0.110
+starlette>=0.39  # first version with Range requests, needed to seek in the videos
 uvicorn[standard]>=0.29
 python-multipart>=0.0.9
 httpx>=0.27

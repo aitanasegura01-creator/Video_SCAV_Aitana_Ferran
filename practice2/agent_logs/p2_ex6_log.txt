@@ -1,0 +1,1038 @@
+ ▐▛███▛█   Claude Code v2.1.354
+▝▜██████▀  Opus 5.6 with medium effort · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran/practice2
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ /clear                                                                        
+
+!  git checkout main && git pull && git checkout -b p2-ex6-gui                  
+  ⎿  Already on 'main'
+     Your branch is up to date with 'origin/main'.
+     Already up to date.
+     Switched to a new branch 'p2-ex6-gui'
+
+● You're on the new branch p2-ex6-gui, created from an up-to-date main. I
+  haven't changed anything yet.
+
+  Going by the branch name, exercise 6 is the web GUI on top of the API. Before
+  I start, could you paste the exercise statement or tell me:
+
+  - Scope: which features should the GUI cover: codec conversion, the encoding
+    ladder, HLS playback, or the Seminar 2 endpoints as well?
+  - Technology: does the assignment require a particular one? If not, I'd
+    suggest a static HTML/JS page served by FastAPI, which needs no extra build
+    step and could build on the hls.js player from exercise 5.
+
+✻ Churned for 3s · done 10:25 PM
+
+❯ /new-endpoint Implement Exercise 6 of Practice 2 (Web GUI & Real-Time Job     
+  Progress): build a clean, modern web frontend served directly by FastAPI at   
+  GET / using plain HTML, CSS, and vanilla JavaScript (no Node/npm build step   
+  so it runs seamlessly in Google Colab).                                       
+                                                                                
+  1. Asynchronous Job Queue & Real FFmpeg Progress (POST /jobs, GET             
+  /jobs/{job_id}):                                                              
+     - Create an asynchronous job runner in practice2/services/ (FastAPI        
+  BackgroundTasks or a worker thread with an in-memory job store) that assigns  
+  a unique job_id and tracks status (queued, running, completed, failed),       
+  progress (0–100%), current_step, result URLs/metadata, and error.             
+     - Compute real progress by parsing FFmpeg's -progress pipe:1 output        
+  (out_time_us divided by the input duration from ffprobe, scaled across        
+  multi-rendition steps for ladder/HLS). Add an optional progress callback to   
+  our existing transcode() / ladder / HLS helpers so all encoding logic is      
+  reused without duplication.                                                   
+     - Expose POST /jobs (uploaded video, action in ["convert", "ladder",       
+  "hls"], and codec when action="convert") and GET /jobs/{job_id}.              
+  2. Frontend UI at GET / (No Build Step):                                      
+     - Responsive, dark-themed UI (CSS cards, modern typography, drag-and-drop  
+  or styled file upload, clear visual hierarchy) served at GET /.               
+     - Controls: upload a video and choose Convert (codec pills vp8, vp9, h265, 
+  av1), Encoding Ladder (4 H.264 renditions) or HLS Adaptive Stream.            
+     - Live progress bar: call POST /jobs, poll GET /jobs/{job_id} every 500 ms 
+  and update the bar with percentage and current step.                          
+     - Embedded playback: an HTML5 video player for convert and ladder (with    
+  buttons to switch between 1080p, 720p, 480p, 360p), and the hls.js player     
+  from Exercise 5 (quality selector + active resolution badge) for hls.         
+     - Codec Wars card: a compact table with our Exercise 3 results (VP8, VP9,  
+  H.265, AV1 at 1000 kbit/s: VMAF, size, time).                                 
+     - Serve the job outputs (converted files and ladder renditions) as static  
+  files so the page can play them.                                              
+     - We run in Google Colab: explain how to open the GUI in the browser       
+  (uvicorn on a port + google.colab.output.serve_kernel_port_as_window) and use 
+  relative URLs in the page so it works behind the Colab proxy.                 
+  3. Testing:                                                                   
+     - pytest tests with short 1 s clips: GET / returns 200; POST /jobs + GET   
+  /jobs/{job_id} work for convert, ladder and hls (progress reaches 100 and     
+  outputs exist); 404 for unknown job_id; 400/422 for invalid inputs.           
+     - Existing endpoints (/convert, /ladder, /hls) must keep passing without   
+  regression.                                                                   
+  4. Constraints:                                                               
+     - Follow PEP8, comment the code, update practice2/PROMPTS.md, do not touch 
+  seminar2, practice1 or first_seminar, and do not commit yet.                  
+
+● Skill(new-endpoint)
+  ⎿  Loaded skill
+
+  Ran 10 shell commands (ctrl+o to expand)
+
+● I'm adding an optional progress callback through the services and a single
+  daemon worker thread for the queue, and I'll move the Exercise 5 player logic
+  into a shared JS file. Starting with the services next. · summary
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/practice2
+      cat > services/jobs.py <<'EOF'…)
+  ⎿   .gitignore                      |   3 ++
+      practice2/app/main.py           | 116 +++++++++++++++++++++++++++++++
+     ++++-----
+     … +6 lines (ctrl+o to expand)
+  ⎿  Created services/jobs.py +148
+        1 +"""Exercise 6: queue of encoding jobs that run in the backgrou
+          +nd, with their progress."""                                   
+        2 +                                                              
+        3 +from collections.abc import Callable                          
+        4 +from dataclasses import asdict, dataclass                     
+        5 +import logging                                                
+        6 +import os                                                     
+        7 +from pathlib import Path                                      
+        8 +import queue                                                  
+        9 +import threading                                              
+       10 +from typing import Any                                        
+       11 +                                                              
+       12 +from services.codecs import CODEC_CONFIGS                     
+       13 +from services.ffmpeg import FFmpegError, StepCallback         
+       14 +from services.hls import build_hls                            
+       15 +from services.ladder import build_ladder                      
+       16 +from services.resolution import get_resolution                
+       17 +from services.transcode import transcode                      
+       18 +                                                              
+       19 +logger = logging.getLogger(__name__)                          
+       20 +                                                              
+       21 +# The work of a job: it receives the function that reports the
+          + progress, and returns the result.                            
+       22 +Work = Callable[[StepCallback], dict[str, Any]]               
+       23 +                                                              
+       24 +                                                              
+       25 +@dataclass                                                    
+       26 +class Job:                                                    
+       27 +    """State of a job, with the fields that the API returns.""
+          +"                                                             
+       28 +                                                              
+       29 +    job_id: str                                               
+       30 +    action: str                                               
+       31 +    status: str = "queued"  # queued -> running -> completed o
+          +r failed                                                      
+       32 +    progress: float = 0.0  # 0 - 100                          
+       33 +    current_step: str = "Waiting in the queue"                
+       34 +    result: dict[str, Any] | None = None                      
+       35 +    error: str | None = None                                  
+       36 +                                                              
+       37 +                                                              
+       38 +class JobRunner:                                              
+       39 +    """In-memory job store with one worker thread.            
+       40 +                                                              
+     … +108 lines (ctrl+o to expand)
+  ⎿  Updated services/ffmpeg.py +50
+       5  changing the two wrappers below.
+       6  """
+       7 
+       8 +from collections.abc import Callable                           
+       9  import json
+      10  import subprocess
+      11 +import tempfile                                                
+      12  from typing import Any
+      13 
+      14 +# Progress of one task (0 to 1), and the same with the name of 
+         +the current step.                                              
+      15 +ProgressCallback = Callable[[float], None]                     
+      16 +StepCallback = Callable[[float, str], None]                    
+      17 
+      18 +                                                               
+      19  class FFmpegError(RuntimeError):
+      20      """Raised when ffmpeg/ffprobe exits with a non-zero return 
+          code."""
+      21 
+     ...
+      46      return _run([binary, "-y", "-hide_banner", *args])
+      47 
+      48 
+      49 +def run_ffmpeg_with_progress(                                  
+      50 +    args: list[str], duration: float | None, on_progress: Progr
+         +essCallback                                                    
+      51 +) -> None:                                                     
+      52 +    """Run ffmpeg like ``run_ffmpeg``, calling ``on_progress`` 
+         +about twice per second.                                        
+      53 +                                                               
+      54 +    The progress is the time already written divided by ``durat
+         +ion`` (seconds), and never goes                                
+      55 +    down. If the duration is not known, only the end (1.0) is r
+         +eported.                                                       
+      56 +    """                                                        
+      57 +    # -progress writes blocks of "key=value" lines, made to be 
+         +read by other programs.                                        
+      58 +    # See https://ffmpeg.org/ffmpeg.html (option -progress)    
+      59 +    command = ["ffmpeg", "-y", "-hide_banner", "-nostats", "-pr
+         +ogress", "pipe:1", *args]                                      
+      60 +    done = 0.0                                                 
+      61 +    # stderr goes to a file: with a second pipe that nobody rea
+         +ds, FFmpeg could fill it and                                   
+      62 +    # wait for ever.                                           
+      63 +    with tempfile.TemporaryFile("w+", errors="replace") as log:
+      64 +        try:                                                   
+      65 +            process = subprocess.Popen(                        
+      66 +                command, stdin=subprocess.DEVNULL, stdout=subpr
+         +ocess.PIPE, stderr=log, text=True                              
+      67 +            )                                                  
+      68 +        except FileNotFoundError as exc:  # binary not installe
+         +d                                                              
+     … +30 lines (ctrl+o to expand)
+  ⎿  Updated services/transcode.py +21 -4
+       5  import tempfile
+       6 
+       7  from services.codecs import CODEC_CONFIGS, CodecConfig
+       8 -from services.ffmpeg import run_ffmpeg                         
+       8 +from services.ffmpeg import (                                  
+       9 +    ProgressCallback, get_duration, run_ffmpeg, run_ffmpeg_with
+         +_progress                                                      
+      10 +)                                                              
+      11  from services.histogram import check_is_video
+      12  from services.resolution import build_scale_filter
+      13 
+     ...
+      63      bufsize: int | None = None,
+      64      two_pass: bool = False,
+      65      keyframe_interval: float | None = None,
+      66 +    on_progress: ProgressCallback | None = None,               
+      67  ) -> None:
+      68      """Encode ``input_path`` with ``codec``, a key of ``CODEC_C
+          ONFIGS``.
+      69 
+     ...
+      82      nowhere else, as segmented streaming needs. Without it the
+          encoder decides. Only for the
+      83      codecs with ``CodecConfig.fixed_gop_args`` (H.264).
+      84 
+      85 +    ``on_progress`` is called during the encoding with the part
+         + already done, from 0 to 1.                                    
+      86 +                                                               
+      87      The extension of ``output_path`` chooses the container, so
+          it should be the one in
+      88      ``CODEC_CONFIGS``. Raises ``ValueError`` if the codec is un
+          known or the options are not
+      89      compatible, and ``FFmpegError`` if the input is not a video
+           or the encoding fails.
+     ...
+      112          *container_args,
+      113          output_path,
+      114      ]
+      115 +    # Only needed to compute the progress                     
+      116 +    duration = get_duration(input_path) if on_progress else No
+          +ne                                                            
+      117 +                                                              
+      118 +    def encode(args: list[str], start: float = 0.0, share: flo
+          +at = 1.0) -> None:                                            
+      119 +        """Run one FFmpeg command, which is ``share`` of the t
+          +otal work, after ``start``."""                                
+      120 +        if on_progress is None:                               
+      121 +            run_ffmpeg(args)                                  
+      122 +        else:                                                 
+      123 +            run_ffmpeg_with_progress(                         
+      124 +                args, duration, lambda fraction: on_progress(s
+          +tart + share * fraction)                                      
+      125 +            )                                                 
+      126 +                                                              
+     … +13 lines (ctrl+o to expand)
+  ⎿  Updated services/ladder.py +26 -3
+       5  from typing import Any
+       6 
+       7  from services.codecs import CODEC_CONFIGS
+       8 -from services.ffmpeg import probe_json                         
+       8 +from services.ffmpeg import ProgressCallback, StepCallback, pro
+         +be_json                                                        
+       9  from services.histogram import check_is_video
+      10  from services.resolution import get_resolution
+      11  from services.transcode import transcode
+     ...
+      60      return [{"name": name, "height": None, "bitrate": lowest["b
+          itrate"]}]
+      61 
+      62 
+      63 -def build_ladder(input_path: str, output_dir: str) -> list[dict
+         -[str, Any]]:                                                   
+      63 +def _scale_progress(                                           
+      64 +    on_progress: StepCallback | None, step: str, start: float, 
+         +share: float                                                   
+      65 +) -> ProgressCallback | None:                                  
+      66 +    """Return the callback of one rendition, which is ``share``
+         + of the ladder after ``start``."""                             
+      67 +    if on_progress is None:                                    
+      68 +        return None                                            
+      69 +    return lambda fraction: on_progress(start + share * fractio
+         +n, step)                                                       
+      70 +                                                               
+      71 +                                                               
+      72 +def build_ladder(                                              
+      73 +    input_path: str, output_dir: str, on_progress: StepCallback
+         + | None = None                                                 
+      74 +) -> list[dict[str, Any]]:                                     
+      75      """Encode the renditions of ``input_path`` in ``output_dir`
+          ` and describe each one.
+      76 
+      77      The files are called ``<name>.mp4``. The result has the nam
+          e, real width and height,
+      78      target bitrate and limit (kbit/s), size in bytes and path o
+          f each rendition, from best to
+      79      worst quality. Raises ``FFmpegError`` if the input is not a
+           video or an encoding fails.
+      80 +                                                               
+      81 +    ``on_progress`` is called with the part of the whole ladder
+         + already done, from 0 to 1, and                                
+      82 +    the current step, e.g. ``Encoding 720p (2/4)``.            
+      83      """
+      84      check_is_video(input_path)
+      85      renditions = []
+      72 -    for rung in select_rungs(get_display_height(input_path)):  
+      86 +    rungs = select_rungs(get_display_height(input_path))       
+      87 +    # The big renditions are slower, so the progress is shared 
+         +out by the number of pixels. All                               
+      88 +    # the rungs have the same aspect ratio: the pixels are prop
+         +ortional to the squared height.                                
+      89 +    weights = [(rung["height"] or 1) ** 2 for rung in rungs]   
+     … +15 lines (ctrl+o to expand)
+  ⎿  Updated services/hls.py +25 -3
+      3  from pathlib import Path
+      4  from typing import Any
+      5 
+      6 -from services.ffmpeg import FFmpegError, probe_json, run_ffmpeg 
+      6 +from services.ffmpeg import FFmpegError, StepCallback, probe_jso
+        +n, run_ffmpeg                                                   
+      7  from services.ladder import KEYFRAME_INTERVAL, build_ladder
+      8 
+      9  MASTER_PLAYLIST = "master.m3u8"
+     ...
+      13  H264_PROFILES = {"Constrained Baseline": "42C0", "Main": "4D40"
+          , "High": "6400"}
+      14  AAC_LC_CODEC = "mp4a.40.2"
+      15 
+      16 +# Part of the progress that is encoding the ladder. The rest is
+         + packaging, which is only a copy.                              
+      17 +LADDER_SHARE = 0.95                                            
+      18 
+      19 +                                                               
+      20  def _package_rendition(input_path: str, output_dir: Path, name:
+           str) -> Path:
+      21      """Split an MP4 into .ts segments without encoding, and ret
+          urn its variant playlist.
+      22 
+     ...
+      102      return "\n".join(lines) + "\n"
+      103 
+      104 
+      102 -def build_hls(input_path: str, ladder_dir: str, output_dir: st
+          -r) -> list[dict[str, Any]]:                                   
+      105 +def build_hls(                                                
+      106 +    input_path: str,                                          
+      107 +    ladder_dir: str,                                          
+      108 +    output_dir: str,                                          
+      109 +    on_progress: StepCallback | None = None,                  
+      110 +) -> list[dict[str, Any]]:                                    
+      111      """Write in ``output_dir`` the HLS stream of ``input_path`
+           ` and describe its renditions.
+      112 
+      113      The MP4 files of the ladder are written in ``ladder_dir``
+           and are not needed afterwards.
+     ...
+      117      Each rendition has its name, size, target bitrate (kbit/s)
+           , measured bandwidths (bit/s),
+      118      codecs, number of segments and playlist name. Raises ``FFm
+           pegError`` if the input is not a
+      119      video or FFmpeg fails.
+      120 +                                                              
+      121 +    ``on_progress`` is called with the part already done, from
+          + 0 to 1, and the current step.                                
+      122      """
+      123 +    def report_ladder(fraction: float, step: str) -> None:    
+      124 +        """Report the progress of the ladder as a part of the 
+          +whole work."""                                                
+      125 +        if on_progress:                                       
+     … +15 lines (ctrl+o to expand)
+  ⎿  … +3 files changed
+     app/main.py
+     requirements.txt
+     /content/Video_SCAV_Aitana_Ferran/.gitignore
+
+● The backend is in place. Next is the frontend, starting with extracting the
+  shared player.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/practice2/app/static
+      cat > hls_player.js <<'EOF'…)
+  ⎿  .........................
+        [100%]
+     25 passed in 17.22s
+  ⎿  Created app/static/app.js +206
+        1 +/** GUI: send a video to POST /jobs, follow its progress and p
+          +lay the result. */                                            
+        2 +                                                              
+        3 +const POLL_INTERVAL = 500;  // ms between two questions to GET
+          + /jobs/{job_id}                                               
+        4 +const MAX_POLL_ERRORS = 10;  // failed questions in a row befo
+          +re giving up                                                  
+        5 +                                                              
+        6 +const $ = (id) => document.getElementById(id);                
+        7 +const video = $("video");                                     
+        8 +const hlsPlayer = createHlsPlayer({                           
+        9 +  video, quality: $("quality"), playing: $("playing"), stats: 
+          +$("stats"),                                                   
+       10 +  error: $("player-error"),                                   
+       11 +});                                                           
+       12 +let selectedFile = null;                                      
+       13 +let running = false;                                          
+       14 +                                                              
+       15 +/** The API returns URLs that start with "/". Without it they 
+          +also work behind a proxy. */                                  
+       16 +const relative = (url) => url.replace(/^\//, "");             
+       17 +const megabytes = (bytes) => `${(bytes / 1e6).toFixed(2)} MB`;
+       18 +const selected = (name) => document.querySelector(`input[name=
+          +"${name}"]:checked`).value;                                   
+       19 +const wait = (ms) => new Promise((resolve) => setTimeout(resol
+          +ve, ms));                                                     
+       20 +                                                              
+       21 +/* ---- Form ---- */                                          
+       22 +                                                              
+       23 +function updateForm() {                                       
+       24 +  $("codecs").hidden = selected("action") !== "convert";      
+       25 +  $("start").disabled = running || !selectedFile;             
+       26 +  $("start").textContent = running ? "Working..." : "Start";  
+       27 +}                                                             
+       28 +                                                              
+       29 +function selectFile(file) {                                   
+       30 +  if (!file) return;                                          
+       31 +  selectedFile = file;                                        
+       32 +  $("file-name").textContent = file.name;                     
+       33 +  $("file-size").textContent = megabytes(file.size);          
+       34 +  updateForm();                                               
+       35 +}                                                             
+       36 +                                                              
+       37 +$("file").addEventListener("change", (event) => selectFile(eve
+          +nt.target.files[0]));                                         
+       38 +$("job-form").addEventListener("change", updateForm);         
+       39 +                                                              
+       40 +// Without preventDefault() in both events, the browser would 
+          +open the dropped file                                         
+     … +166 lines (ctrl+o to expand)
+  ⎿  Created app/static/hls_player.js +93
+       1 +/**                                                            
+       2 + * HLS player with a quality selector and a label with the rend
+         +ition being played.                                            
+       3 + * Used by the player page (/player) and by the GUI (/). It nee
+         +ds hls.js.                                                     
+       4 + *                                                             
+       5 + * The argument has the elements of the page: video, quality (<
+         +select>), playing (label), stats,                              
+       6 + * error and, optionally, log (<ol> with the history of changes
+         +).                                                             
+       7 + */                                                            
+       8 +function createHlsPlayer({ video, quality, playing, stats, erro
+         +r, log }) {                                                    
+       9 +  const AUTO = -1;  // the value that hls.js uses for the autom
+         +atic quality                                                   
+      10 +  let hls = null;                                              
+      11 +                                                               
+      12 +  const levelName = (level) => `${level.height}p`;             
+      13 +                                                               
+      14 +  /** Stop and start again with an empty player, also after loa
+         +ding another stream. */                                        
+      15 +  function reset() {                                           
+      16 +    if (hls) hls.destroy();                                    
+      17 +    hls = null;                                                
+      18 +    quality.replaceChildren(new Option("Auto", AUTO));         
+      19 +    quality.disabled = true;                                   
+      20 +    playing.textContent = "-";                                 
+      21 +    stats.textContent = "";                                    
+      22 +    error.textContent = "";                                    
+      23 +    if (log) log.replaceChildren();                            
+      24 +  }                                                            
+      25 +                                                               
+      26 +  function load(url) {                                         
+      27 +    reset();                                                   
+      28 +    if (!window.Hls) {                                         
+      29 +      error.textContent = "hls.js could not be downloaded from 
+         +the CDN.";                                                     
+      30 +      return;                                                  
+      31 +    }                                                          
+      32 +    if (!Hls.isSupported()) {                                  
+      33 +      error.textContent = "This browser does not support hls.js
+         + (Media Source Extensions).";                                  
+      34 +      return;                                                  
+      35 +    }                                                          
+      36 +    hls = new Hls({                                            
+      37 +      // Short buffers: with the default 30 s a short clip is d
+         +ownloaded at once, and the                                     
+      38 +      // automatic quality could not react to a change of the n
+         +etwork speed.                                                  
+      39 +      maxBufferLength: 8,                                      
+      40 +      maxMaxBufferLength: 8,                                   
+     … +53 lines (ctrl+o to expand)
+  ⎿  Created app/static/index.html +123
+        1 +<!DOCTYPE html>                                               
+        2 +<html lang="en">                                              
+        3 +<head>                                                        
+        4 +<meta charset="utf-8">                                        
+        5 +<meta name="viewport" content="width=device-width, initial-sca
+          +le=1">                                                        
+        6 +<title>Codec Wars - video converter and streaming</title>     
+        7 +<!-- All the URLs are relative (without "/" at the start), so 
+          +the page works behind a proxy -->                             
+        8 +<link rel="icon" href="data:,">                               
+        9 +<link rel="stylesheet" href="static/styles.css">              
+       10 +<!-- hls.js (Apache 2.0), https://github.com/video-dev/hls.js.
+          + The version is fixed and the browser                         
+       11 +     checks its hash, so the CDN cannot give us a different fi
+          +le. -->                                                       
+       12 +<script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.7.5/d
+          +ist/hls.min.js"                                               
+       13 +        integrity="sha384-OYXwUsBNRex9vwWB4Qxhv5BJQXmysScivKT6
+          +Q/AC3xiCOcczxtUcVMrTZ4DbM7M2"                                 
+       14 +        crossorigin="anonymous"></script>                     
+       15 +<script defer src="static/hls_player.js"></script>            
+       16 +<script defer src="static/app.js"></script>                   
+       17 +</head>                                                       
+       18 +<body>                                                        
+       19 +<header>                                                      
+       20 +  <h1>Codec Wars</h1>                                         
+       21 +  <p>Convert a video, build its encoding ladder or stream it w
+          +ith HLS.</p>                                                  
+       22 +</header>                                                     
+       23 +                                                              
+       24 +<main>                                                        
+       25 +  <form id="job-form" class="card">                           
+       26 +    <h2>New job</h2>                                          
+       27 +                                                              
+       28 +    <label id="dropzone" class="dropzone">                    
+       29 +      <input id="file" type="file" accept="video/*,.mkv" class
+          +="visually-hidden">                                           
+       30 +      <strong id="file-name">Choose a video or drop it here</s
+          +trong>                                                        
+       31 +      <span id="file-size">MP4, MOV, MKV, WebM...</span>      
+       32 +    </label>                                                  
+       33 +                                                              
+       34 +    <fieldset>                                                
+       35 +      <legend>What to do</legend>                             
+       36 +      <label class="option">                                  
+       37 +        <input type="radio" name="action" value="convert" chec
+          +ked>                                                          
+       38 +        <span><strong>Convert</strong><small>One file with ano
+          +ther codec</small></span>                                     
+       39 +      </label>                                                
+       40 +      <label class="option">                                  
+     … +83 lines (ctrl+o to expand)
+  ⎿  Updated app/static/player.html +7 -85
+       44  <p id="error" role="alert"></p>
+       45  <ol id="log"></ol>
+       46 
+       47 +<!-- Relative URL, so it also works behind a proxy -->        
+       48 +<script src="static/hls_player.js"></script>                  
+       49  <script>
+       50  const $ = (id) => document.getElementById(id);
+       49 -const video = $("video");                                     
+       50 -const AUTO = -1;  // the value that hls.js uses for the automa
+          -tic quality                                                   
+       51 -let hls = null;                                               
+       52 -                                                              
+       53 -function levelName(level) {                                   
+       54 -  return `${level.height}p`;                                  
+       55 -}                                                             
+       56 -                                                              
+       57 -/** Start again with an empty player, also after loading anoth
+          -er stream. */                                                 
+       58 -function reset() {                                            
+       59 -  if (hls) hls.destroy();                                     
+       60 -  hls = null;                                                 
+       61 -  $("quality").replaceChildren(new Option("Auto", AUTO));     
+       62 -  $("quality").disabled = true;                               
+       63 -  $("playing").textContent = "-";                             
+       64 -  $("stats").textContent = "";                                
+       65 -  $("error").textContent = "";                                
+       66 -  $("log").replaceChildren();                                 
+       67 -}                                                             
+       68 -                                                              
+       69 -function load(url) {                                          
+       70 -  reset();                                                    
+       71 -  if (!window.Hls) {                                          
+       72 -    $("error").textContent = "hls.js could not be downloaded f
+          -rom the CDN.";                                                
+       73 -    return;                                                   
+       74 -  }                                                           
+       75 -  if (!Hls.isSupported()) {                                   
+       76 -    $("error").textContent = "This browser does not support hl
+          -s.js (Media Source Extensions).";                             
+       77 -    return;                                                   
+       78 -  }                                                           
+       79 -  hls = new Hls({                                             
+       80 -    // Short buffers: with the default 30 s a short clip is do
+          -wnloaded at once, and the                                     
+       81 -    // automatic quality could not react to a change of the ne
+          -twork speed.                                                  
+     … +69 lines (ctrl+o to expand)
+  ⎿  Created app/static/styles.css +154
+        1 +/* Dark theme of the GUI. The colours are here, so they can be
+          + changed in one place. */                                     
+        2 +:root {                                                       
+        3 +  color-scheme: dark;                                         
+        4 +  --background: #14171c;                                      
+        5 +  --card: #1c2027;                                            
+        6 +  --control: #262b34;                                         
+        7 +  --border: #3a414d;                                          
+        8 +  --text: #e8eaed;                                            
+        9 +  --muted: #aab1bd;                                           
+       10 +  --accent: #7ee2a8;                                          
+       11 +  --on-accent: #10261a;                                       
+       12 +  --error: #ff9b9b;                                           
+       13 +}                                                             
+       14 +                                                              
+       15 +* { box-sizing: border-box; }                                 
+       16 +[hidden] { display: none !important; }                        
+       17 +                                                              
+       18 +body {                                                        
+       19 +  margin: 0 auto;                                             
+       20 +  max-width: 1200px;                                          
+       21 +  padding: 1.5rem 1rem 3rem;                                  
+       22 +  background: var(--background);                              
+       23 +  color: var(--text);                                         
+       24 +  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto,
+          + sans-serif;                                                  
+       25 +}                                                             
+       26 +                                                              
+       27 +h1 { margin: 0; font-size: 2rem; line-height: 1.2; letter-spac
+          +ing: -.02em; }                                                
+       28 +h2 { margin: 0 0 1rem; font-size: 1.15rem; }                  
+       29 +header p { margin: .25rem 0 1.5rem; color: var(--muted); }    
+       30 +.muted { color: var(--muted); font-size: .9rem; }             
+       31 +.error { color: var(--error); overflow-wrap: anywhere; white-s
+          +pace: pre-line; }                                             
+       32 +.error:empty { display: none; }                               
+       33 +                                                              
+       34 +/* Two columns, or one in small screens */                    
+       35 +main { display: grid; gap: 1rem; grid-template-columns: minmax
+          +(0, 22rem) minmax(0, 1fr); }                                  
+       36 +.wide { grid-column: 1 / -1; }                                
+       37 +.card { background: var(--card); border: 1px solid var(--borde
+          +r); border-radius: 12px; padding: 1.25rem; }                  
+       38 +@media (max-width: 800px) {                                   
+       39 +  main { grid-template-columns: minmax(0, 1fr); }             
+       40 +}                                                             
+     … +114 lines (ctrl+o to expand)
+  ⎿  … +1 file changed
+     tests/test_jobs.py
+
+● The 25 new tests pass. I'll run the full suite split into two parallel halves,
+  one per core, with the PEP8 and staged-media checks. Meanwhile I'll cut a
+  short real clip for the browser check.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All 245 tests and the lint and media checks pass. I'm next driving the real
+  GUI in headless Chrome, mounted under a /proxy/ prefix to catch any
+  non-relative URLs. · summary
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● The browser is missing some system libraries. The earlier session may have
+  kept its own copy, so I'll look there before installing anything.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The GUI works end to end under the prefix, but two things need fixing:
+  progress weighting by pixel count overstates 1080p (57% of the bar for about
+  37–44% of the time), and the full player link carries an absolute src. I'm
+  switching the weights to height next, then checking the screenshots. · summary
+
+  Read 4 files (ctrl+o to expand)
+
+● The layout works on desktop and mobile, though the monospace font is only
+  because no sans-serif font is installed here. I'm applying both fixes and
+  rerunning the affected browser checks on a 3 s clip, saving the evidence this
+  time. · summary
+
+● Bash(S=/tmp/claude-0/s/168430315008/scratchpad; cd
+      /content/Video_SCAV_Aitana_Ferran/practice2
+      python - <<'EOF'…)
+  ⎿  hls_output:
+     ca4d6a336c0141fea21aded33ea42a8b
+     cba8c0b3aed5466cb5599fefc74b00c2
+     … +92 lines (ctrl+o to expand)
+  ⎿  Updated services/ladder.py +4 -3
+      84      check_is_video(input_path)
+      85      renditions = []
+      86      rungs = select_rungs(get_display_height(input_path))
+      87 -    # The big renditions are slower, so the progress is shared 
+         -out by the number of pixels. All                               
+      88 -    # the rungs have the same aspect ratio: the pixels are prop
+         -ortional to the squared height.                                
+      89 -    weights = [(rung["height"] or 1) ** 2 for rung in rungs]   
+      87 +    # The big renditions are slower, so they get a bigger part 
+         +of the progress. The height was                                
+      88 +    # closer to the times we measured than the number of pixels
+         +, because decoding the input takes                             
+      89 +    # the same time in all of them.                            
+      90 +    weights = [rung["height"] or 1 for rung in rungs]          
+      91      for index, rung in enumerate(rungs):
+      92          start, share = sum(weights[:index]) / sum(weights), wei
+          ghts[index] / sum(weights)
+      93          step = f"Encoding {rung['name']} ({index + 1}/{len(rung
+          s)})"
+  ⎿  Updated tests/test_jobs.py +1 -1
+      324      steps = list(dict.fromkeys(step for _, step in calls))
+      325      assert steps == ["Encoding 480p (1/2)", "Encoding 360p (2/
+           2)"]
+      326      end_of_480p = max(fraction for fraction, step in calls if
+           "480p" in step)
+      327 -    assert end_of_480p == pytest.approx(480**2 / (480**2 + 360
+          -**2))                                                         
+      327 +    assert end_of_480p == pytest.approx(480 / (480 + 360))    
+      328 
+      329      calls.clear()
+      330      (tmp_path / "stream").mkdir()
+  ⎿  Updated app/static/app.js +4 -2
+      144 
+      145  function showStream(stream) {
+      146    showOutput(true);
+      147 -  $("player-link").href = relative(stream.player_url);        
+      148 -  hlsPlayer.load(relative(stream.master_url));                
+      147 +  const masterUrl = relative(stream.master_url);              
+      148 +  // Not stream.player_url: its src starts with "/", which is 
+          +wrong behind some proxies                                     
+      149 +  $("player-link").href = `player?src=${encodeURIComponent(mas
+          +terUrl)}`;                                                    
+      150 +  hlsPlayer.load(masterUrl);                                  
+      151  }
+      152 
+      153  /** Convert has one file. The ladder has one per rendition, fr
+           om best to worst quality. */
+  ⎿  (timeout 3m 20s)
+
+● The 3 s clip failed only because it is a single 4 s HLS segment with no next
+  segment to switch to, while the same check passed at 6 s. I'll replay the
+  existing 6 s stream and record a real curl run as evidence. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Progress now tracks real time (41% at 16 of 36 s), but the last browser check
+  used an injected stream, so I'll run a genuine HLS pass through the GUI for
+  the screenshot while writing the docs. · summary
+
+  Read 1 file, ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● The HLS run was captured from the GUI, so I'm now checking the README's claim
+  that stopping the server also stops FFmpeg, then cleaning up only my generated
+  outputs and running the final suite in two balanced halves. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All 245 tests pass, but the README check caught a real problem: FFmpeg may
+  survive a server stop. My pgrep pattern could also be matching its own shell,
+  so I'll check this properly.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Nothing is running at the moment, so the encode may have simply finished; from
+  memory, FFmpeg ignores the broken pipe, so an orphan is likely. I'll
+  reproduce it with a correct check, then add an explicit stop on server
+  shutdown and retest. · summary
+
+● Bash(S=/tmp/claude-0/s/168430315008/scratchpad; cd
+      /content/Video_SCAV_Aitana_Ferran/practice2
+      cat > $S/stop.sh <<EOF…)
+  ⎿  --- old code
+     before: 1 ffmpeg, 2 folders
+     after:  1 ffmpeg, 2 folders
+     … +64 lines (ctrl+o to expand)
+  ⎿  Updated services/ffmpeg.py +6 -3
+      52      """Run ffmpeg like ``run_ffmpeg``, calling ``on_progress`` 
+          about twice per second.
+      53 
+      54      The progress is the time already written divided by ``durat
+          ion`` (seconds), and never goes
+      55 -    down. If the duration is not known, only the end (1.0) is r
+         -eported.                                                       
+      55 +    down. If the duration is not known, it is 0 until the end. 
+         +An exception in ``on_progress``                                
+      56 +    stops FFmpeg, so it can be used to cancel the encoding.    
+      57      """
+      58      # -progress writes blocks of "key=value" lines, made to be 
+          read by other programs.
+      59      # See https://ffmpeg.org/ffmpeg.html (option -progress)
+     ...
+      72              try:
+      73                  for line in process.stdout or ():
+      74                      key, _, value = line.strip().partition("=")
+      75 +                    if key != "out_time_us":                   
+      76 +                        continue                               
+      77                      # The value is "N/A" until the first packet
+           is written
+      75 -                    if key == "out_time_us" and duration and va
+         -lue.isdigit():                                                 
+      78 +                    if duration and value.isdigit():           
+      79                          done = max(done, min(int(value) / 1_000
+          _000 / duration, 1.0))
+      77 -                        on_progress(done)                      
+      80 +                    on_progress(done)                          
+      81              except BaseException:  # do not leave FFmpeg runnin
+          g if the callback fails
+      82                  process.kill()
+      83                  raise
+  ⎿  Updated services/jobs.py +26 -4
+      22  Work = Callable[[StepCallback], dict[str, Any]]
+      23 
+      24 
+      25 +class JobCancelled(Exception):                                 
+      26 +    """Raised inside a job when the server is stopping."""     
+      27 +                                                               
+      28 +                                                               
+      29  @dataclass
+      30  class Job:
+      31      """State of a job, with the fields that the API returns."""
+     ...
+      49      def __init__(self) -> None:
+      50          """Create an empty queue. The thread starts with the fi
+          rst job."""
+      51          self._jobs: dict[str, Job] = {}
+      48 -        self._queue: queue.Queue[tuple[str, Work]] = queue.Queu
+         -e()                                                            
+      52 +        self._queue: queue.Queue[tuple[str, Work] | None] = que
+         +ue.Queue()                                                     
+      53 +        self._stopping = threading.Event()                     
+      54          # The worker writes the jobs while the requests read th
+          em
+      55          self._lock = threading.Lock()
+      56          self._worker: threading.Thread | None = None
+     ...
+      61              job = self._jobs[job_id] = Job(job_id, action)
+      62              state = asdict(job)
+      63              if self._worker is None:
+      59 -                # Daemon: the server can be stopped without wai
+         -ting for the encoding to finish                                
+      64 +                # Daemon: a blocked job can never prevent the s
+         +erver from stopping                                            
+      65                  self._worker = threading.Thread(target=self._ru
+          n_forever, daemon=True)
+      66                  self._worker.start()
+      67          self._queue.put((job_id, work))
+     ...
+      73              job = self._jobs.get(job_id)
+      74              return asdict(job) if job else None
+      75 
+      76 +    def stop(self, timeout: float = 5) -> None:                
+      77 +        """Cancel all the jobs and wait for the worker, when th
+         +e server stops.                                                
+      78 +                                                               
+      79 +        Without this, the FFmpeg process would go on alone afte
+         +r the server. The queued jobs                                  
+      80 +        are started and cancelled at their first progress repor
+         +t, so they delete their files.                                 
+      81 +        """                                                    
+      82 +        self._stopping.set()                                   
+      83 +        self._queue.put(None)  # wakes the worker up if it has 
+         +nothing to do                                                  
+      84 +        if self._worker:                                       
+      85 +            self._worker.join(timeout)                         
+     … +31 lines (ctrl+o to expand)
+  ⎿  Updated app/main.py +13 -2
+      1  """Practice 2 (Codec Wars) API: HTTP endpoints, with FFmpeg in t
+         he backend."""
+      2 
+      3 +from collections.abc import AsyncIterator                       
+      4 +from contextlib import asynccontextmanager                      
+      5  import mimetypes
+      6  import shutil
+      7  import tempfile
+     ...
+      31  from services.transcode import transcode
+      32  from services.video_info import get_video_info
+      33 
+      34 +jobs = JobRunner()                                             
+      35 +                                                               
+      36 +                                                               
+      37 +@asynccontextmanager                                           
+      38 +async def lifespan(_app: FastAPI) -> AsyncIterator[None]:      
+      39 +    """Stop the jobs, and their FFmpeg process, when the server
+         + stops."""                                                     
+      40 +    yield                                                      
+      41 +    jobs.stop()                                                
+      42 +                                                               
+      43 +                                                               
+      44  app = FastAPI(
+      45 +    lifespan=lifespan,                                         
+      46      title="Practice 2 - Codec Wars API",
+      47      description="Multi-codec video converter and streaming back
+          end (VP8, VP9, H.265, AV1).",
+      48      version="1.0.0",
+     ...
+      80  # CSS and JavaScript of the web pages
+      81  app.mount("/static", StaticFiles(directory=APP_DIR / "static"),
+           name="static")
+      82 
+      70 -jobs = JobRunner()                                             
+      83 
+      72 -                                                               
+      84  @app.get("/", response_class=FileResponse)
+      85  def show_gui() -> FileResponse:
+      86      """Return the web GUI: upload a video, choose what to do, a
+          nd watch the result."""
+  ⎿  Updated tests/test_jobs.py +35 -2
+      266      assert "bug" not in first["error"]  # the details are only
+            in the log of the server
+      267 
+      268 
+      269 +def test_stop_cancels_the_running_and_queued_jobs(clip: Path) 
+          +-> None:                                                      
+      270 +    """Stopping the server ends FFmpeg at once, and lets every
+          + job delete its files."""                                     
+      271 +    runner = JobRunner()                                      
+      272 +    started = threading.Event()                               
+      273 +    cleaned: list[str] = []                                   
+      274 +                                                              
+      275 +    def encode(on_progress: Any) -> dict[str, Any]:           
+      276 +        """Run an FFmpeg command that would last for ten minut
+          +es."""                                                        
+      277 +        def report(fraction: float) -> None:                  
+      278 +            """Tell the test that FFmpeg is running."""       
+      279 +            started.set()                                     
+      280 +            on_progress(fraction, "Encoding")                 
+      281 +                                                              
+      282 +        try:                                                  
+      283 +            run_ffmpeg_with_progress(                         
+      284 +                ["-re", "-stream_loop", "600", "-i", str(clip)
+          +, "-f", "null", "-"], 600, report                             
+      285 +            )                                                 
+      286 +        finally:                                              
+      287 +            cleaned.append("job")                             
+      288 +        return {}                                             
+      289 +                                                              
+      290 +    runner.submit("running", "convert", encode)               
+      291 +    runner.submit("queued", "convert", encode)                
+      292 +    assert started.wait(TIMEOUT)                              
+      293 +    start = time.monotonic()                                  
+      294 +    runner.stop(timeout=30)                                   
+      295 +    assert time.monotonic() - start < 10                      
+      296 +    for job_id in ("running", "queued"):                      
+      297 +        job = runner.get(job_id)                              
+      298 +        assert job and (job["status"], job["error"]) == ("fail
+          +ed", "the server was stopped")                                
+      299 +    assert len(cleaned) == 2                                  
+      300 +                                                              
+      301 +                                                              
+      302  # ---- Progress ----
+      303 
+      304  def _assert_is_progress(values: list[float]) -> None:
+     ...
+      319 
+     … +13 lines (ctrl+o to expand)
+  ⎿  Updated PROMPTS.md +4 -2
+      280    time. Packaging the HLS segments is the last 5 %. 100 % mean
+           s that the files are ready.
+      281  - Added `GET /`, `POST /jobs`, `GET /jobs/{job_id}` and the st
+           atic files `/outputs/` and `/static/`.
+      282    An invalid file is rejected in `POST /jobs` (400), before it
+            goes to the queue.
+      283 +- When the server stops, the jobs are cancelled (`lifespan` in
+          + `app/main.py`). In the first version                         
+      284 +  FFmpeg went on alone after stopping uvicorn.                
+      285  - Moved the player code of exercise 5 to `app/static/hls_playe
+           r.js`, used by `/player` and the GUI.
+      286  - The files are not deleted after the response, because the pa
+           ge plays them: an exception to the rule
+      287    in `AI_CONTEXT.md`, like `/hls`. The upload is deleted when
+           the job ends.
+     ...
+      291  _To be filled in by the team._
+      292 
+      293  **How it was verified**
+      292 -- Tests (`tests/test_jobs.py`, 25): the three actions with the
+          - 4 codecs (outputs checked with                               
+      294 +- Tests (`tests/test_jobs.py`, 26): the three actions with the
+          + 4 codecs (outputs checked with                               
+      295    ffprobe), queue order, failed jobs, progress in the middle o
+           f an encoding, Range requests, relative
+      296    URLs, the table compared with `ex3_codec_wars.json`, and the
+            400, 404 and 422 cases.
+      295 -- Full suite (245 tests passed) and flake8 without problems.  
+      297 +- Full suite (246 tests passed) and flake8 without problems.  
+      298  - Real calls with curl: `evidence/ex6_jobs.txt`.
+      299  - The agent used the GUI in headless Chrome, under a `/proxy/`
+            prefix to check the relative URLs:
+      300    VP8, VP9 and AV1 were played, H.265 showed the "cannot play"
+            message (that Chrome has no H.265),
+  ⎿  (timeout 2m)
+● Confirmed and fixed. The old code left an orphaned FFmpeg process and its temp
+  folders behind; now none remain. Since ffmpeg.py and main.py changed, I'll do
+  one last full run.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Exercise 6 is finished: the web GUI is at GET /, and jobs run in the
+  background with real FFmpeg progress. I haven't committed anything.
+
+  ┌────────────┬────────┬───────────────────────────────────────────────────┐
+  │   Check    │ Status │                      Details                      │
+  ├────────────┼────────┼───────────────────────────────────────────────────┤
+  │ Tests      │ PASS   │ 246 passed, 26 of them new; /convert, /ladder and │
+  │            │        │  /hls have no regressions                         │
+  ├────────────┼────────┼───────────────────────────────────────────────────┤
+  │ PEP8       │ PASS   │ 0 problems                                        │
+  ├────────────┼────────┼───────────────────────────────────────────────────┤
+  │ Staged     │ PASS   │ none                                              │
+  │ videos     │        │                                                   │
+  └────────────┴────────┴───────────────────────────────────────────────────┘
+
+  What changed
+
+  - Job queue (services/jobs.py): one worker thread runs jobs one at a time,
+    because FFmpeg already uses both Colab cores.
+  - Progress: transcode(), build_ladder() and build_hls() accept an optional
+    callback. Without it they run the same FFmpeg commands as before.
+  - API (app/main.py): I added GET /, POST /jobs (answers 202), GET 
+    /jobs/{job_id}, and static files under /outputs/ and /static/.
+  - Page (app/static/): plain HTML, CSS and JS. The Exercise 5 player code moved
+    to a shared file used by both /player and the GUI.
+  - Docs and evidence: I updated README.md and PROMPTS.md, and added
+    evidence/ex6_* (a curl log and three screenshots).
+
+  I also used the GUI in headless Chrome behind a fake proxy prefix, which led
+  to two fixes:
+  - Progress bar: the 1080p step took up too much of the bar, so I rebalanced
+    it.
+  - Stopping the server: FFmpeg kept running after the server stopped; now it is
+    cancelled.
+
+  Open it in Colab
+
+  Run this in a notebook cell, not the terminal:
+  import subprocess
+  server = subprocess.Popen(["python", "-m", "uvicorn", "app.main:app",
+  "--port", "8000"],
+                            cwd="/content/Video_SCAV_Aitana_Ferran/practice2")
+  Wait a few seconds, then run:
+  from google.colab import output
+  output.serve_kernel_port_as_window(8000)
+  If the tab doesn't load, use output.serve_kernel_port_as_iframe(8000, 
+  height=1100).
+
+  Good to know
+
+  - H.265: many browsers can't play it. The page then says so and offers the
+    download.
+  - HLS with clips under 4 s: changing the quality by hand may do nothing,
+    because there is only one segment.
+  - Disk space: results stay in jobs_output/ and hls_output/ until you delete
+    them. Both are ignored by git.
+
+  Left for you
+
+  1. Try it through the real Colab proxy, including drag and drop; I couldn't
+     test either here.
+  2. Fill in "Our review and fixes" for Exercise 6 in PROMPTS.md. The Exercise 5
+     one is still empty too.
+  3. Export the agent log to agent_logs/, then review and commit.
+
+✻ Cooked for 19m 10s · done 10:45 PM
