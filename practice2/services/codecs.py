@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from services.ffmpeg import run_ffmpeg
+from services.ffmpeg import parse_component_names, run_ffmpeg
 
 
 @dataclass(frozen=True)
@@ -91,11 +91,7 @@ TARGET_CODECS = ("vp8", "vp9", "h265", "av1")
 
 def get_available_encoders() -> set[str]:
     """Return the names of all the encoders compiled in this FFmpeg build."""
-    # FFmpeg has no JSON output for this list. Each line is "<flags> <name> <description>",
-    # so the name is the second column. The names are compared whole: searching the text for
-    # "libvpx" would also match "libvpx-vp9".
-    rows = (line.split() for line in run_ffmpeg(["-encoders"]).stdout.splitlines())
-    return {row[1] for row in rows if len(row) > 1}
+    return parse_component_names(run_ffmpeg(["-encoders"]).stdout)
 
 
 def get_codecs() -> list[dict[str, Any]]:

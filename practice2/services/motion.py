@@ -1,6 +1,7 @@
 """Exercise: visualize macroblocks and motion vectors with FFmpeg."""
 
-from services.ffmpeg import FFmpegError, probe_json, run_ffmpeg
+from services.ffmpeg import FFmpegError, run_ffmpeg
+from services.probe import get_video_stream
 
 # Codecs with 16x16 macroblocks whose FFmpeg decoder exports motion vectors.
 # With others (H.265, VP9...) codecview draws nothing and gives no error.
@@ -17,10 +18,7 @@ VECTORS_FILTER = "codecview=mv=pf+bf+bb"
 
 def check_codec(path: str) -> None:
     """Raise ``FFmpegError`` if the first video track has no usable vectors."""
-    streams = probe_json(path, ["-select_streams", "v:0"])["streams"]
-    if not streams:
-        raise FFmpegError("the file has no video track")
-    codec = streams[0].get("codec_name")
+    codec = get_video_stream(path, error="the file has no video track").get("codec_name")
     if codec not in SUPPORTED_CODECS:
         raise FFmpegError(
             f"cannot read motion vectors from codec {codec!r} "

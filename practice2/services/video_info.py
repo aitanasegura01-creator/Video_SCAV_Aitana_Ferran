@@ -3,6 +3,7 @@
 from typing import Any
 
 from services.ffmpeg import FFmpegError, probe_json
+from services.probe import is_image_format
 
 # ffprobe gives the level as an integer: H.264 stores level x 10 (40 = 4.0)
 # and HEVC stores level x 30 (120 = 4.0).
@@ -47,9 +48,7 @@ def get_video_info(path: str) -> dict[str, Any]:
     container, streams = info["format"], info["streams"]
     if not streams:  # e.g. an audio-only file
         raise FFmpegError("the file has no video stream")
-    # ffprobe also opens still images, with the demuxers "png_pipe", "image2"...
-    container_name = container["format_name"]
-    if container_name == "image2" or container_name.endswith("_pipe"):
+    if is_image_format(container["format_name"]):  # ffprobe also opens still images
         raise FFmpegError("the file is an image, not a video")
 
     stream = streams[0]

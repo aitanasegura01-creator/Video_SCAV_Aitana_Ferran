@@ -32,10 +32,12 @@ Context file for AI coding agents working on this repo. Read it before writing c
 - HTTP routing and validation stay inside `app/`. Services raise exceptions, not HTTP errors.
 - Reuse existing helpers instead of duplicating code. Look here first:
   - `services/ffmpeg.py`: `run_ffmpeg`, `run_ffprobe`, `probe_json`, `FFmpegError`
-  - `services/histogram.py`: `check_is_video` (rejects images, text and audio-only files)
+  - `services/probe.py`: `check_is_video` (rejects images, text and audio-only files),
+    `get_video_stream`, `get_duration`
   - `services/resolution.py`: `build_scale_filter`, `get_resolution`
   - `services/video_info.py`: `get_video_info`; `services/tracks.py`: `get_tracks`
-  - `app/main.py`: `_save_upload`
+  - `app/main.py`: `_open_upload` (saves the upload and deletes its temp folder), `_require_video`,
+    and the handlers that turn `FFmpegError` into a 400
 - Never commit video or audio files. The root `.gitignore` must cover every media extension
   we generate (including `.webm` and the HLS segments `.ts` / `.m4s`).
 - PEP8 (checked with flake8, max line length 99), type hints and a docstring on every function.

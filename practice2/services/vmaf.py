@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from services.ffmpeg import FFmpegError, run_ffmpeg
+from services.ffmpeg import FFmpegError, parse_component_names, run_ffmpeg
 from services.resolution import build_scale_filter, get_resolution
 
 # The system FFmpeg has no libvmaf, so this step uses another build.
@@ -23,9 +23,7 @@ def is_vmaf_available() -> bool:
         listing = run_ffmpeg(["-filters"], binary=get_vmaf_binary()).stdout
     except (FFmpegError, OSError):  # OSError: e.g. the file is not executable
         return False
-    # Each line is "<flags> <name> <inputs->outputs> <description>".
-    rows = (line.split() for line in listing.splitlines())
-    return any(len(row) > 1 and row[1] == "libvmaf" for row in rows)
+    return "libvmaf" in parse_component_names(listing)
 
 
 def measure_vmaf(distorted_path: str, reference_path: str) -> float:

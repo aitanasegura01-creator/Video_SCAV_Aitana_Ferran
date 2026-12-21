@@ -5,10 +5,8 @@ from pathlib import Path
 import tempfile
 
 from services.codecs import CODEC_CONFIGS, CodecConfig
-from services.ffmpeg import (
-    ProgressCallback, get_duration, run_ffmpeg, run_ffmpeg_with_progress
-)
-from services.histogram import check_is_video
+from services.ffmpeg import ProgressCallback, run_ffmpeg, run_ffmpeg_with_progress
+from services.probe import check_is_video, get_duration
 from services.resolution import build_scale_filter
 
 AUDIO_BITRATE = "128k"
@@ -49,6 +47,18 @@ def _build_gop_args(config: CodecConfig, keyframe_interval: float | None) -> lis
     return [
         *config.fixed_gop_args,
         "-force_key_frames", f"expr:gte(t,n_forced*{keyframe_interval})",
+    ]
+
+
+def _build_output_args(config: CodecConfig, output_path: str) -> list[str]:
+    """Return the FFmpeg options of the audio, the container and the output file."""
+    container_args = ["-movflags", "+faststart"] if config.extension == ".mp4" else []
+    return [
+        "-map", "0:a:0?",  # first audio track ('?' = fine if there is none)
+        "-map_chapters", "-1",  # in MP4 the chapters would add an extra data track
+        "-c:a", config.audio_encoder, "-ac", "2", "-b:a", AUDIO_BITRATE,
+        *container_args,
+        output_path,
     ]
 
 
@@ -104,14 +114,7 @@ def transcode(
         "-c:v", config.encoder, *config.encoder_args, *rate_args, *gop_args,
         "-pix_fmt", "yuv420p",  # 8-bit 4:2:0, the format that every browser can play
     ]
-    container_args = ["-movflags", "+faststart"] if config.extension == ".mp4" else []
-    output_args = [
-        "-map", "0:a:0?",  # first audio track ('?' = fine if there is none)
-        "-map_chapters", "-1",  # in MP4 the chapters would add an extra data track
-        "-c:a", config.audio_encoder, "-ac", "2", "-b:a", AUDIO_BITRATE,
-        *container_args,
-        output_path,
-    ]
+    output_args = _build_output_args(config, output_path)
     # Only needed to compute the progress
     duration = get_duration(input_path) if on_progress else None
 
