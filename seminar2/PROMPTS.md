@@ -36,18 +36,28 @@
 
 **Prompts**
 1. First version of the endpoint: same prompt as ex1 run B (see Exercise 1).
-2. Improvement prompt, suggested by the Claude chat (shortened here; full text in `agent_logs/ex2_log.txt`, line 288):
-   > Improve the POST /resolution endpoint in seminar2: 1. Keep ALL audio tracks... 2. Make width and height
-   > optional: if only one is given, calculate the other one keeping the aspect ratio... Add tests... Don't commit.
-3. Our own prompt (shortened here; full text in `agent_logs/ex2_log.txt`, line 620):
+2. Improvement prompt, suggested by the Claude chat (log line 288):
+   > Improve the POST /resolution endpoint in seminar2:
+   > 1. Keep ALL audio tracks of the input video. Right now if the input has 2 audio tracks (e.g. Big Buck Bunny has mp3 + ac3) the output only keeps one.
+   > 2. Make width and height optional: if only one is given, calculate the other one keeping the aspect ratio (it must still be an even number). If none is given, return 422.
+   >
+   > Add tests for both changes (use a synthetic test video with 2 audio tracks). Update README.md. Don't commit.
+3. Our own prompt (log line 620):
    > In seminar2, modify the existing POST /resolution endpoint with the following requirements:
-   > 1. Preserve ALL audio tracks... 2. Automatic Aspect Ratio Scaling & Validation (calculated side must be even,
-   > neither given -> 422)... 3. Add Tests: audio track preservation, proportional scaling (even rounding), 422 error.
+   >
+   > 1. Preserve ALL audio tracks: Ensure that all original audio tracks are kept and maintained in the output without loss, merging, or omission.
+   > 2. Automatic Aspect Ratio Scaling & Validation:
+   >    - If only width OR height is provided, calculate the missing dimension automatically while maintaining the original aspect ratio.
+   >    - Ensure the calculated dimension is an even number (divisible by 2), as H.264 with 4:2:0 chroma subsampling requires even dimensions.
+   >    - If neither width nor height is provided, return a 422 status code error.
+   > 3. Add Tests: Write comprehensive tests covering audio track preservation, proportional scaling (including even-number rounding), and the 422 validation error.
+   >
+   > Don't commit.
 
 Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 
 **What the agent did**
-- Prompt 2: added `-map 0` (all tracks), audio copied without re-encoding, optional width/height with
+- Prompt 2: added `-map 0:v:0 -map 0:a?` (first video track and all audio tracks), audio copied without re-encoding, optional width/height with
   FFmpeg `scale=W:-2` / `-2:H` (keeps aspect ratio, even number), 422 if none is given.
 - Prompt 3: the code already met our requirements, so it only added tests: audio bit-exact (MD5 of the
   audio packets), width-only rounding to an even number, video without audio. 22 tests in total.
@@ -73,6 +83,8 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 > Add tests with pytest covering the three valid subsampling formats, verifying the size comparison output, and returning an HTTP 400 or 422 error if an invalid/non-existent subsampling value or missing video file is passed.
 > Don't touch practice1 or first_seminar.
 
+Agent log: `agent_logs/ex3_log.txt`.
+
 **What the agent did**
 - `services/chroma.py`: conversion with libx264 + `-pix_fmt`, all audio tracks copied, and the size comparison.
 - `app/main.py`: `POST /chroma` returns one converted MP4; `POST /chroma/compare` returns the JSON.
@@ -80,7 +92,7 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 
 **Our review and fixes**
 - No code changes were needed: the endpoints and all 37 tests worked on the first try.
-- We asked the agent to save the size comparison as evidence in `screenshots/ex3_size_comparison.txt`, and to use the 5 s BBB clip because the 20 s clip was too slow on Colab.
+- The 20 s clip was too slow on Colab, so the agent used the first 5 s. We then asked it to repeat the comparison on the same 5 s clip and save it as evidence in `screenshots/ex3_size_comparison.txt`.
 - We checked that the tests pass and that both runs gave the same sizes.
 
 **How it was verified**
@@ -94,7 +106,7 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 | 4:2:2 | 1,115,980 | +4.39 % |
 | 4:2:0 | 1,046,586 | -2.10 % |
 
-**How to read the results**
+**How to read the results** (written by the agent, reviewed by us)
 - Uncompressed, 4:4:4 has twice the samples of 4:2:0 and 4:2:2 has 1.33 times. After H.264 the differences are
   small, because BBB is already 4:2:0: converting it up only interpolates chroma and adds no real detail.
 - 4:4:4 is smaller than 4:2:2 because x264 compresses its chroma more by default
@@ -114,6 +126,8 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 > Add tests with pytest covering a valid video response (verifying all expected JSON fields) and error handling (returning HTTP 400 or 422 if the file is missing, invalid, or corrupted).
 > Also update `PROMPTS.md` with the prompt and verification summary for Exercise 4.
 > Don't touch `practice1` or `first_seminar`.
+
+Agent log: `agent_logs/ex4_log.txt` (same session as Exercise 3, so it starts with that conversation).
 
 **What the agent did**
 - `services/video_info.py`: reads the ffprobe JSON with the existing `probe_json` wrapper (`-of json` is the same
@@ -166,6 +180,8 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 > 3. Package/multiplex the 20s video stream together with those three exported audio files (`.aac`, `.mp3`, and `.ac3`) into a single final `.mp4` container using FFmpeg `-map` flags so all 4 tracks are preserved.
 >
 > Update the `pytest` tests to also verify that the three intermediate audio files (`.aac`, `.mp3`, `.ac3`) are created properly (using a short 1–2s clip for speed), re-run the endpoint on the 20s Big Buck Bunny clip to overwrite `seminar2/screenshots/ex5_ffprobe.txt` with the updated `ffprobe` output, and update `PROMPTS.md` to reflect this change. Do not touch `practice1` or `first_seminar`.
+
+Agent log: `agent_logs/ex5_log.txt`.
 
 **What the agent did**
 - Prompt 1: one FFmpeg command did the trim, the three encodes and the packaging, without separate audio files.
@@ -221,6 +237,8 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 >
 > Update `PROMPTS.md` with the prompt and verification summary for Exercise 6. Do not touch `practice1` or `first_seminar`.
 
+Agent log: `agent_logs/ex6_log.txt`.
+
 **What the agent did**
 - `services/tracks.py`: `get_tracks` reads the ffprobe JSON with the existing `probe_json` wrapper (`-of json` is the
   same option as `-print_format json`) and keeps the index, type and codec of each stream.
@@ -264,6 +282,8 @@ ffmpeg -y -hide_banner -flags2 +export_mvs -i input.mp4 -map 0:v:0 -map 0:a? \
   -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a copy -movflags +faststart output.mp4
 ```
 
+Agent log: `agent_logs/ex7_log.txt`.
+
 **What the agent did**
 - Tested the command before writing code, and showed it to us for approval.
 - `services/motion.py`: `check_codec` rejects unsupported codecs and `draw_motion_vectors` runs the command.
@@ -283,11 +303,8 @@ ffmpeg -y -hide_banner -flags2 +export_mvs -i input.mp4 -map 0:v:0 -map 0:a? \
   arrows are drawn in the wrong place. Not handled.
 
 **Our review and fixes**
-- We asked to see the FFmpeg command before the implementation. The agent proposed:
-  ```bash
-  ffmpeg -flags2 +export_mvs -i input.mp4 -vf "drawgrid=width=16:height=16:thickness=1:color=white@0.25,codecview=mv=pf+bf+bb" -c:v libx264 -preset veryfast -crf 18 output.mp4
-  ```
-- What was wrong: `drawgrid` only draws a fixed 16x16 grid, not the real H.264 macroblock partitions, and FFmpeg's own option (`codecview=block=true`) crashes in our version (see Limitations).
+- We asked to see the FFmpeg command before the implementation. The first command that the agent proposed is the one shown above in "FFmpeg command".
+- What was wrong: `drawgrid` only draws a fixed 16x16 grid, not the real H.264 macroblock partitions, and FFmpeg's own option (`codecview=block=true`) crashes in our version (see Limitations). The agent reported both problems when it showed us the command, and we asked it to document them.
 - What was correct: the motion vectors worked on the first try (`-flags2 +export_mvs` before `-i`, with `codecview=mv=pf+bf+bb`).
 - We inspected the three PNG frames: frame 1 (I-frame, 0 s) shows only the grid; frames 2 and 3 show many arrows on the moving rabbit and almost none on the static sky.
 - At 1080p the arrows are very small and hard to read without zooming in.
@@ -321,6 +338,8 @@ ffmpeg -y -hide_banner -i input.mp4 -filter_complex "
   [original][panel]hstack,format=yuv420p[out]" \
   -map "[out]" -map 0:a? -c:v libx264 -preset veryfast -crf 18 -c:a copy -movflags +faststart output.mp4
 ```
+
+Agent log: `agent_logs/ex8_log.txt`.
 
 **What the agent did**
 - `services/histogram.py`: `draw_histogram` runs the command and `check_is_video` rejects files that are not videos.
@@ -378,6 +397,8 @@ ffprobe -v error -hide_banner -select_streams V:0 -show_frames -show_entries fra
 ffmpeg -y -hide_banner -i clip.mp4 -map 0:V:0 -c:v libx264 -preset medium -crf 23 -pix_fmt yuv420p -g G -bf BF output.mp4
 ```
 
+Agent log: `agent_logs/ex9_log.txt`.
+
 **What the agent did**
 - `services/gop.py`: `get_gop` reads the frames and computes the statistics; `encode_gop` encodes one configuration.
   Files that are not videos are rejected with `check_is_video`, from exercise 8.
@@ -425,6 +446,8 @@ As the GOP size (-g) increases from 12 to 60 and 250, the number of I-frames dro
 ```bash
 ffmpeg -y -hide_banner -ss 10.000000 -i input.mp4 -map 0:V:0 -frames:v 1 -c:v mjpeg -q:v 2 -f image2 -update 1 output.jpg
 ```
+
+Agent log: `agent_logs/ex10_claude_log.txt`.
 
 **What the agent did**
 - `services/thumbnail.py`: `extract_thumbnail` checks the timestamp against the duration of the video track and extracts
