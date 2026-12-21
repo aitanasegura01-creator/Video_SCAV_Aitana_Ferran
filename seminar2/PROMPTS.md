@@ -189,3 +189,37 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
   the video was not altered.
 - Sync check with a synthetic video whose audio starts 0.5 s late: the three tracks also start at about 0.5 s
   (0.49-0.51 s).
+
+---
+
+## Exercise 6 - Track counter (`POST /tracks`)
+
+**Prompt**
+> Exercise 6 of the seminar (Track counter): Create an endpoint that reads an `.mp4` file and returns a JSON indicating the total number of tracks (`track_count`) along with a list containing the index, type (`codec_type`, e.g., video/audio), and codec (`codec_name`, e.g., h264, aac, mp3, ac3) of each track.
+> Use `ffprobe` (`-print_format json -show_streams`) and follow our existing project structure (put the endpoint route in `app/` and the track inspection logic in `services/`).
+>
+> Test this new endpoint using the multi-track `.mp4` file generated in Exercise 5 (which contains 1 video track and 3 audio tracks: AAC, MP3, and AC3; generate it again by calling the Exercise 5 endpoint on bbb_20s.mp4) and save the formatted JSON response as evidence in `seminar2/screenshots/ex6_tracks.json`.
+> Add tests with `pytest` verifying:
+> 1. A single-track or standard video file response.
+> 2. A multi-track `.mp4` file response (verifying `track_count == 4` and the exact types and codecs of all tracks).
+> 3. Error handling (returning HTTP 400 or 422 if the file does not exist or is invalid).
+>
+> Update `PROMPTS.md` with the prompt and verification summary for Exercise 6. Do not touch `practice1` or `first_seminar`.
+
+**What the agent did**
+- `services/tracks.py`: `get_tracks` reads the ffprobe JSON with the existing `probe_json` wrapper (`-of json` is the
+  same option as `-print_format json`) and keeps the index, type and codec of each stream.
+- `app/main.py`: `POST /tracks` returns the JSON.
+- Files that are not MP4/MOV are rejected with 400, because ffprobe also opens images and even some `.txt` files.
+  This also rejects valid videos in other containers, such as MKV.
+- `tests/test_tracks.py`: 10 tests (one track, video + audio, the 4 tracks of a file made with `/bbb-container`, and
+  errors: missing, empty, text, corrupted and image files).
+
+**What we had to fix by hand**
+- _The code worked on the first try with a single prompt, passing all 70 pytest tests immediately. On its own initiative, the agent restricted valid inputs to .mp4/.mov extensions to prevent ffprobe from accepting images or text files (meaning valid .mkv files are rejected), which I decided to keep since the exercise specifically targets .mp4 containers. I verified the output by inspecting seminar2/screenshots/ex6_tracks.json, confirming it accurately lists all 4 tracks (h264, aac, mp3, and ac3)._
+
+**How it was verified**
+- `pytest seminar2/tests` -> 70 passed.
+- Run by the agent through the HTTP API: `/bbb-container` with `bbb_20s.mp4` (20 s), and then `/tracks` with the
+  returned MP4 (`screenshots/ex6_tracks.json`): `track_count` 4, with video h264 and audio aac, mp3 and ac3. The
+  values match the direct `ffprobe` output.

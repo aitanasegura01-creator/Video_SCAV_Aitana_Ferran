@@ -14,6 +14,7 @@ Run: `cd seminar2 && uvicorn app.main:app --reload` · Tests: `pytest seminar2/t
 | POST | `/chroma/compare` | Generates the three versions and returns JSON with the size of each one (bytes and MB = 10^6 bytes) and the % difference relative to the original. |
 | POST | `/video-info` | Returns JSON with the video's codec, profile, level, bitrate (video stream and whole file, bit/s), fps, pixel format, resolution and duration (s). Values the file does not provide are `null`. |
 | POST | `/bbb-container` | Cuts the first `duration` seconds (default 20, 1–600, anything else → 422) and returns one MP4 with 4 tracks: the original video (copied) + AAC mono + MP3 stereo 96 kb/s + AC3, all encoded from the first audio track. The audio is first exported to three temporary files (`.aac`, `.mp3`, `.ac3`), which are then packaged with the video. |
+| POST | `/tracks` | Returns JSON with the number of tracks of an MP4 (`track_count`) and the `index`, `codec_type` and `codec_name` of each one. Files that are not MP4/MOV → 400. |
 
 ```bash
 curl http://localhost:8000/health
@@ -37,4 +38,6 @@ curl -X POST http://localhost:8000/video-info \
 curl -X POST http://localhost:8000/bbb-container \
   -F "video=@/content/drive/MyDrive/S2_videos/bbb_1080p.mp4" \
   -F duration=20 -o bbb_container.mp4
+# number of tracks, with the type and codec of each one
+curl -X POST http://localhost:8000/tracks -F "video=@bbb_container.mp4"
 ```
