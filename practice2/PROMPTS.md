@@ -131,7 +131,7 @@ All four codecs work properly and pass 163 tests, producing the following result
   still use one pass. The real VP9 bitrate is now 999 kbit/s, but its time includes both passes.
 
 **Our review and fixes**
-- _To be filled in by the team._
+During implementation, the agent caught a frame-alignment bug where libvmaf misaligned WebM timestamps (an exact copy of the original scored only 91.06 instead of 98.78, and VP8 rose from 67.42 to 73.06 after the fix) and fixed it using ts_sync_mode=nearest. We also had to intervene because VP9 initially overshot the target bitrate at 1656 kbit/s; when we requested VBV constraints (maxrate/bufsize) and single-pass encoding ignored them, the agent switched VP9 to two-pass encoding, bringing it right on target at 999 kbit/s. As a limitation, the encoder presets are not strictly equivalent across codecs, notably because VP9 requires two passes and takes 260 s.
 
 **How it was verified**
 - Tests: the 4 codecs encoded for real with a 1 s clip (VMAF mocked), and real VMAF tests that
@@ -178,7 +178,7 @@ At the same target bitrate (~1000 kbit/s), AV1 achieves the highest visual quali
   codec is now `mpeg2`, and the `/convert` codecs are compared with `TARGET_CODECS`.
 
 **Our review and fixes**
-- _To be filled in by the team._
+The endpoint successfully generates all 4 renditions with actual bitrates of 4572, 2543, 1004, and 596 kbit/s and aligned keyframes every 4 seconds, passing 204 tests. During review, the agent fact-checked and corrected two inaccurate claims in our initial justification (noting that there is no uniform 1.8x step ratio across rungs and that Apple's HLS authoring guidelines use higher bitrates) and rewrote the explanation using accurate data. We accepted two design decisions: adding a keyframe_interval parameter directly to transcode() and keeping the encoded files stored on the server when returning JSON responses.
 
 **How it was verified**
 - Tests: size, codec and audio of every rendition checked with ffprobe, no upscaling (480p, tiny
