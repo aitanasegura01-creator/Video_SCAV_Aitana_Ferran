@@ -13,6 +13,7 @@ Run: `cd seminar2 && uvicorn app.main:app --reload` · Tests: `pytest seminar2/t
 | POST | `/chroma` | Changes the chroma subsampling. `subsampling` = `4:4:4`, `4:2:2` or `4:2:0` (anything else → 422). Returns MP4 (H.264) with all audio tracks copied. |
 | POST | `/chroma/compare` | Generates the three versions and returns JSON with the size of each one (bytes and MB = 10^6 bytes) and the % difference relative to the original. |
 | POST | `/video-info` | Returns JSON with the video's codec, profile, level, bitrate (video stream and whole file, bit/s), fps, pixel format, resolution and duration (s). Values the file does not provide are `null`. |
+| POST | `/bbb-container` | Cuts the first `duration` seconds (default 20, 1–600, anything else → 422) and returns one MP4 with 4 tracks: the original video (copied) + AAC mono + MP3 stereo 96 kb/s + AC3, all encoded from the first audio track. The audio is first exported to three temporary files (`.aac`, `.mp3`, `.ac3`), which are then packaged with the video. |
 
 ```bash
 curl http://localhost:8000/health
@@ -32,4 +33,8 @@ curl -X POST http://localhost:8000/chroma/compare \
 # technical metadata as JSON
 curl -X POST http://localhost:8000/video-info \
   -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4"
+# 20 s container with 1 video + 3 audio tracks
+curl -X POST http://localhost:8000/bbb-container \
+  -F "video=@/content/drive/MyDrive/S2_videos/bbb_1080p.mp4" \
+  -F duration=20 -o bbb_container.mp4
 ```

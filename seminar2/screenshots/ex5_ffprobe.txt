@@ -1,0 +1,37 @@
+POST /bbb-container with the 20 s Big Buck Bunny clip (bbb_20s.mp4), duration=20 (default)
+
+--- INPUT ---
+stream|index=0|codec_name=h264|codec_type=video|width=1920|height=1080|start_time=0.000000|duration=20.000000|bit_rate=2134262
+stream|index=1|codec_name=ac3|codec_type=audio|sample_rate=48000|channels=6|channel_layout=5.1(side)|start_time=0.000000|duration=20.000000|bit_rate=320000|
+format|nb_streams=2|format_name=mov,mp4,m4a,3gp,3g2,mj2|duration=20.000000|size=6467164
+
+--- EXPORTED FILE: audio_aac_mono.aac ---
+stream|index=0|codec_name=aac|codec_type=audio|sample_rate=48000|channels=1|channel_layout=mono|start_time=N/A|duration=19.979644|bit_rate=72115
+format|nb_streams=1|format_name=aac|duration=19.979644|size=180104
+
+--- EXPORTED FILE: audio_mp3_stereo.mp3 ---
+stream|index=0|codec_name=mp3|codec_type=audio|sample_rate=48000|channels=2|channel_layout=stereo|start_time=0.023021|duration=20.040000|bit_rate=96000
+format|nb_streams=1|format_name=mp3|duration=20.040000|size=241164
+
+--- EXPORTED FILE: audio_ac3.ac3 ---
+stream|index=0|codec_name=ac3|codec_type=audio|sample_rate=48000|channels=6|channel_layout=5.1(side)|start_time=0.000000|duration=20.000000|bit_rate=448000
+format|nb_streams=1|format_name=ac3|duration=20.000000|size=1120000
+
+--- OUTPUT MP4 (1 video + 3 audio tracks) ---
+stream|index=0|codec_name=h264|codec_type=video|width=1920|height=1080|start_time=0.000000|duration=20.000000|bit_rate=2134262
+stream|index=1|codec_name=aac|codec_type=audio|sample_rate=48000|channels=1|channel_layout=mono|start_time=0.000000|duration=20.032000|bit_rate=69301
+stream|index=2|codec_name=mp3|codec_type=audio|sample_rate=48000|channels=2|channel_layout=stereo|start_time=0.000000|duration=20.016000|bit_rate=96000
+stream|index=3|codec_name=ac3|codec_type=audio|sample_rate=48000|channels=6|channel_layout=5.1(side)|start_time=0.000000|duration=20.000000|bit_rate=448000|
+format|nb_streams=4|format_name=mov,mp4,m4a,3gp,3g2,mj2|duration=20.032000|size=6895864
+
+Note: a raw .aac file has no index, so ffprobe estimates its duration from the bitrate.
+
+
+Same endpoint with the full film (bbb_1080p.mp4), cut to 20 s
+
+--- OUTPUT MP4 (1 video + 3 audio tracks) ---
+stream|index=0|codec_name=h264|codec_type=video|width=1920|height=1080|start_time=0.066000|duration=20.000000|bit_rate=3398751
+stream|index=1|codec_name=aac|codec_type=audio|sample_rate=48000|channels=1|channel_layout=mono|start_time=0.000000|duration=20.053333|bit_rate=69878
+stream|index=2|codec_name=mp3|codec_type=audio|sample_rate=48000|channels=2|channel_layout=stereo|start_time=0.000000|duration=20.016000|bit_rate=96000
+stream|index=3|codec_name=ac3|codec_type=audio|sample_rate=48000|channels=2|channel_layout=stereo|start_time=0.000000|duration=20.032000|bit_rate=192000|
+format|nb_streams=4|format_name=mov,mp4,m4a,3gp,3g2,mj2|duration=20.066000|size=9418674
