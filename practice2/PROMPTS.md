@@ -321,7 +321,7 @@ We manually tested the web GUI through Colab's proxy by uploading bbb_5s.mp4 (1.
   are `null` when they do not apply.
 
 **Our review and fixes**
-_(To be filled in by the team.)_
+We created issue #9, the agent implemented the feature on a separate branch, and we opened PR #10. Since the GitHub Gemini bot did not respond to /gemini review and Copilot was unavailable, we pasted the diff into Gemini web, which approved the changes with minor suggestions. The agent handled key details particularly well: it ordered jobs by insertion order rather than timestamps—avoiding ties and clock-skew bugs (a point Gemini specifically praised)—automatically returned HTTP 422 for invalid ?status= query values, and added 8 new tests (bringing the suite to 254 passing tests). After verifying the changes, we merged PR #10 into main and documented the minor review suggestions as future improvements.
 
 **How it was verified**
 - Tests (`tests/test_jobs_list.py`, 8): empty list, newest first, status and progress of a job while
