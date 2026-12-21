@@ -17,6 +17,7 @@ if str(PRACTICE2_ROOT) not in sys.path:
 from app.main import app
 from services.codecs import CODEC_CONFIGS
 from services.ffmpeg import probe_json, run_ffmpeg
+from services import transcode as transcode_module
 from services.transcode import transcode
 
 client = TestClient(app)
@@ -200,3 +201,60 @@ def test_transcode_unknown_codec_raises(sample_video: Path, tmp_path: Path) -> N
 def test_configs_match_the_api_codecs() -> None:
     """The codecs accepted by /convert are the ones that have a configuration."""
     assert set(CODEC_CONFIGS) == set(EXPECTED)
+
+
+@pytest.mark.parametrize("codec", EXPECTED)
+def test_transcode_accepts_maxrate(codec: str, noise_video: Path, tmp_path: Path) -> None:
+    """Every encoder works with a bitrate limit (needed for the encoding ladder)."""
+    output = tmp_path / f"out{EXPECTED[codec][2]}"
+    transcode(str(noise_video), str(output), codec, 300, 120, maxrate=450, bufsize=600)
+    assert probe_json(str(output))["streams"][0]["codec_name"] == EXPECTED[codec][0]
+
+
+@pytest.mark.parametrize("codec", ["vp8", "vp9"])
+def test_transcode_two_pass(codec: str, sample_video: Path, tmp_path: Path) -> None:
+    """Two passes give a normal file, with audio, and leave no statistics files behind."""
+    output = tmp_path / "out.webm"
+    transcode(str(sample_video), str(output), codec, 300, two_pass=True)
+    streams = probe_json(str(output))["streams"]
+    assert [s["codec_name"] for s in streams] == [codec, "opus"]
+    assert list(tmp_path.iterdir()) == [output]
+
+
+def test_transcode_rate_options_in_the_command(
+    sample_video: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The limit and the passes are only added to the FFmpeg command when requested."""
+    commands: list[list[str]] = []
+    monkeypatch.setattr(transcode_module, "run_ffmpeg", commands.append)
+    transcode(str(sample_video), "out.webm", "vp9", 1000)
+    assert len(commands) == 1
+    assert not {"-maxrate", "-bufsize", "-pass"} & set(commands[0])
+
+    commands.clear()
+    transcode(
+        str(sample_video), "out.webm", "vp9", 1000, maxrate=1500, bufsize=2000, two_pass=True
+    )
+    assert [command[command.index("-pass") + 1] for command in commands] == ["1", "2"]
+    for command in commands:
+        assert command[command.index("-maxrate") + 1] == "1500k"
+        assert command[command.index("-bufsize") + 1] == "2000k"
+
+
+@pytest.mark.parametrize("codec, options", [
+    ("vp9", {"bitrate": 1000, "maxrate": 1500}),
+    ("vp9", {"bitrate": 1000, "bufsize": 2000}),
+    ("vp9", {"maxrate": 1500, "bufsize": 2000}),
+    ("vp9", {"bitrate": 1000, "maxrate": 900, "bufsize": 2000}),
+    ("vp9", {"two_pass": True}),
+    ("h265", {"bitrate": 1000, "two_pass": True}),
+    ("av1", {"bitrate": 1000, "two_pass": True}),
+])
+def test_transcode_incompatible_options_raise(
+    codec: str, options: dict[str, Any], sample_video: Path, tmp_path: Path
+) -> None:
+    """Options that do not work together are rejected before running FFmpeg."""
+    output = tmp_path / "out.webm"
+    with pytest.raises(ValueError):
+        transcode(str(sample_video), str(output), codec, **options)
+    assert not output.exists()

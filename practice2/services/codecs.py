@@ -19,6 +19,9 @@ class CodecConfig:
     audio_encoder: str
     extension: str
     media_type: str
+    # Whether FFmpeg's "-pass" option works with this encoder. libx265 needs its own options
+    # and libsvtav1 does not support it in FFmpeg 6.1.
+    two_pass: bool = False
 
 
 # Codec name used by the API -> its configuration.
@@ -33,6 +36,7 @@ CODEC_CONFIGS: dict[str, CodecConfig] = {
         audio_encoder="libopus",
         extension=".webm",
         media_type="video/webm",
+        two_pass=True,
     ),
     "vp9": CodecConfig(
         encoder="libvpx-vp9",
@@ -44,6 +48,7 @@ CODEC_CONFIGS: dict[str, CodecConfig] = {
         audio_encoder="libopus",
         extension=".webm",
         media_type="video/webm",
+        two_pass=True,
     ),
     "h265": CodecConfig(
         encoder="libx265",
