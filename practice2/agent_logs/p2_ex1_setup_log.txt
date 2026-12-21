@@ -1,0 +1,348 @@
+ ▐▛███▛█   Claude Code v2.1.354
+▝▜██████▀  Opus 5.6 with medium effort · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ We are starting Practice 2 (Codec Wars) inside practice2/, which is a copy of 
+  seminar2. Before implementing new features, let's improve our agent setup     
+  and repository conventions:                                                   
+                                                                                
+  1. Rewrite practice2/AI_CONTEXT.md:                                           
+     - Project goal: Multi-codec video converter and streaming backend          
+  supporting VP8, VP9, H.265 (HEVC), and AV1, an adaptive bitrate encoding      
+  ladder, HLS packaging, and a web GUI.                                         
+     - Folder structure: Document the layout of practice2/ (app/ for FastAPI    
+  endpoints, services/ for FFmpeg/ffprobe logic, tests/ for pytest suites,      
+  evidence/ for screenshots and results, agent_logs/ for exported agent         
+  conversations).                                                               
+     - Coding & repo rules: Keep all FFmpeg/ffprobe subprocess calls strictly   
+  inside services/ and HTTP routing/validation inside app/; reuse existing      
+  helper functions instead of duplicating code; never commit video files        
+  (ensure .gitignore covers them); follow PEP8 style guidelines; write clear,   
+  understandable comments; and cite any external sources/snippets copied from   
+  the internet in code comments.                                                
+     - Testing instructions: Include the exact command to run the pytest test   
+  suite inside practice2/.                                                      
+     - Lessons learned from Seminar 2: run_ffprobe returns a CompletedProcess   
+  object (parse .stdout as JSON), always use short 1–2 second clips in pytest   
+  tests so the suite stays fast, validate inputs cleanly (HTTP 400/422 on       
+  invalid files), and place decoding flags like -flags2 +export_mvs before -i.  
+  2. Create reusable slash commands in .claude/commands/:                       
+     - .claude/commands/new-endpoint.md: A step-by-step checklist for building  
+  any new Practice 2 endpoint (read practice2/AI_CONTEXT.md first, implement    
+  service logic in services/, add the route in app/, write pytest tests with    
+  short clips and error cases, save evidence in practice2/evidence/, and update 
+  practice2/PROMPTS.md).                                                        
+     - .claude/commands/verify.md: Runs the full pytest suite in practice2/,    
+  checks PEP8, verifies that no video files are staged, and outputs a concise   
+  status summary.                                                               
+  3. Constraints:                                                               
+     - Do not modify seminar2, practice1, or first_seminar.                     
+     - Do not commit any changes yet.                                           
+
+  Ran 3 shell commands · 1 failed (ctrl+o to expand)
+
+● The baseline is green (125 passed) and all the encoders we need are installed.
+  Next I'll check the lint config, the remaining conventions and the CPU count,
+  so test runs can be split.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The layout is settled, but PEP8 checking needs a linter that isn't installed
+  yet. I'm installing flake8 and xdist, then checking how the existing code
+  scores. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● xdist made no difference (46.7 s vs 45.1 s), so I won't add it as a
+  dependency. I'll run the test files as two independent halves in parallel with
+  timings to see where the time goes.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Two halves run side by side finish in about 28 s instead of 45 s, with no new
+  dependency. I'll use that split in /verify, picking files automatically so new
+  tests are never missed.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran
+      cat > practice2/AI_CONTEXT.md <<'EOF'…)
+  ⎿      """Every input format gives the same layout, also gray (no chroma)
+      and 10 bits."""
+         source = tmp_path / "source.mp4"
+     … +14 lines (ctrl+o to expand)
+  ⎿  Updated practice2/AI_CONTEXT.md +74 -43
+       1 -# AI_CONTEXT – Seminar 2 (MPEG-4 Lab)                          
+       1 +# AI_CONTEXT – Practice 2 (Codec Wars)                         
+       2 
+       3  Context file for AI coding agents working on this repo. Read it
+           before writing code.
+       4 
+       5 -## Project                                                     
+       5 +## Project goal                                                
+       6  - University course SCAV (UPF). Team: Aitana Segura & Ferran Pu
+          yol.
+       7 -- `practice1/` = previous practice (FastAPI + Docker, JPEG). **
+         -Do not modify it.**                                            
+       8 -- `seminar2/` = current work: an API that takes MP4 videos apar
+         -t                                                              
+       9 -  (resolution, chroma subsampling, containers, tracks, motion v
+         -ectors, histograms, GOP).                                      
+      10 -- Each exercise = one or more new endpoints in the same API.   
+       7 +- Multi-codec video converter and streaming backend:           
+       8 +  - conversion to **VP8, VP9, H.265 (HEVC) and AV1**           
+       9 +  - an adaptive bitrate (ABR) **encoding ladder**              
+      10 +  - **HLS** packaging                                          
+      11 +  - a **web GUI** on top of the API                            
+      12 +- `practice2/` started as a copy of `seminar2/`, so the Seminar
+         + 2 endpoints and services                                      
+      13 +  (resolution, chroma, tracks, GOP...) are already here and can
+         + be reused.                                                    
+      14 +- **Only work in `practice2/`** (plus `.claude/` and the root `
+         +.gitignore` if needed).                                        
+      15 +  Never modify `seminar2/`, `practice1/` or `first_seminar/`.  
+      16 
+      12 -## Architecture (`seminar2/`)                                  
+      13 -- `app/main.py` – FastAPI app. Only HTTP logic here (parse inpu
+         -t, call a service, return output).                             
+      14 -- `services/` – plain Python functions, no FastAPI imports. One
+         - module per topic.                                             
+      15 -- `services/ffmpeg.py` – the ONLY place that runs FFmpeg/ffprob
+         -e (see below).                                                 
+      16 -- `tests/` – pytest tests with FastAPI `TestClient`.           
+      17 +## Folder structure (`practice2/`)                             
+      18 +- `app/` – FastAPI endpoints (`main.py`). Only HTTP logic: pars
+         +e and validate the input,                                      
+      19 +  call a service, return the output.                           
+      20 +- `services/` – FFmpeg/ffprobe logic. Plain Python functions, n
+         +o FastAPI imports, one module                                  
+      21 +  per topic. `services/ffmpeg.py` holds the wrappers that run t
+         +he commands.                                                   
+      22 +- `tests/` – pytest suites using FastAPI's `TestClient`, one fi
+         +le per topic.                                                  
+      23 +- `evidence/` – screenshots and results that prove things work 
+         +(deliverable).                                                 
+      24  - `agent_logs/` – exported agent conversations (deliverable).
+      18 -- `screenshots/` – proof that things work (deliverable).       
+      25 +- `PROMPTS.md` – prompt log, one section per exercise (delivera
+         +ble).                                                          
+      26 +- `README.md` – one line per endpoint + a curl example (create 
+         +it with the first new endpoint).                               
+      27 +- `requirements.txt`, `.flake8` – dependencies and PEP8 setting
+         +s.                                                             
+      28 
+     … +93 lines (ctrl+o to expand)
+  ⎿  Created practice2/.flake8 +8
+      1 +[flake8]                                                        
+      2 +# PEP8 allows up to 99 characters when the team agrees on it.   
+      3 +max-line-length = 99                                            
+      4 +# E203 conflicts with the PEP 8 slice spacing used by formatters
+        +.                                                               
+      5 +extend-ignore = E203                                            
+      6 +# Tests add practice2/ to sys.path before importing the app (E40
+        +2).                                                             
+      7 +per-file-ignores =                                              
+      8 +    tests/*:E402                                                
+  ⎿  Updated practice2/requirements.txt +1
+      4  httpx>=0.27
+      5  pytest>=8.0
+      6  matplotlib>=3.8
+      7 +flake8>=7.0                                                     
+  ⎿  Updated .gitignore +16
+      32  *.yuv
+      33  .pytest_cache/
+      34  __pycache__/
+      35 +                                                               
+      36 +# --- Practice 2: more media formats (codecs and HLS segments) 
+         +---                                                            
+      37 +*.webm                                                         
+      38 +*.ts                                                           
+      39 +*.m4s                                                          
+      40 +*.m4v                                                          
+      41 +*.m4a                                                          
+      42 +*.ivf                                                          
+      43 +*.obu                                                          
+      44 +*.h264                                                         
+      45 +*.h265                                                         
+      46 +*.264                                                          
+      47 +*.265                                                          
+      48 +*.hevc                                                         
+      49 +*.ogg                                                          
+      50 +*.opus                                                         
+  ⎿  Created .claude/commands/new-endpoint.md +34
+       1 +---                                                            
+       2 +description: Checklist to build a new Practice 2 endpoint (serv
+         +ice, route, tests, evidence, docs)                             
+       3 +argument-hint: <what the endpoint must do>                     
+       4 +---                                                            
+       5 +                                                               
+       6 +Build this new endpoint in `practice2/`:                       
+       7 +                                                               
+       8 +$ARGUMENTS                                                     
+       9 +                                                               
+      10 +If the description above is empty, ask what the endpoint must d
+         +o before writing code.                                         
+      11 +Follow the steps in order:                                     
+      12 +                                                               
+      13 +1. **Read the context.** Read `practice2/AI_CONTEXT.md` first, 
+         +then `practice2/app/main.py`                                   
+      14 +   and the services related to the task. List the existing help
+         +ers you will reuse.                                            
+      15 +2. **Service.** Implement the logic in `practice2/services/` (o
+         +ne module per topic, no FastAPI                                
+      16 +   imports). Run FFmpeg/ffprobe only through the `services/ffmp
+         +eg.py` wrappers. Add type hints,                               
+      17 +   docstrings and clear comments, and cite any source copied fr
+         +om the internet.                                               
+      18 +3. **Route.** Add the endpoint in `practice2/app/`. Validate th
+         +e options (422), turn                                          
+      19 +   `FFmpegError` into a 400, and clean up the temp folder on su
+         +ccess and on error.                                            
+      20 +4. **Tests.** Write `practice2/tests/test_<topic>.py` with synt
+         +hetic 1–2 second clips:                                        
+      21 +   - happy path: check the real output with ffprobe (codec, siz
+         +e, tracks...), not only the 200                                
+      22 +   - errors: missing file, invalid option (422), file that is n
+         +ot a video (400)                                               
+      23 +5. **Verify.** Follow `.claude/commands/verify.md` and fix what
+         + fails. Never delete or weaken                                 
+      24 +   a test to make it pass.                                     
+      25 +6. **Evidence.** Call the endpoint for real and save the result
+         + (command + response or ffprobe                                
+      26 +   output as `.txt`/`.json`, or a `.png` screenshot) in `practi
+         +ce2/evidence/`, with a name that                               
+      27 +   starts with the exercise (e.g. `ex2_vp9_ffprobe.txt`). Never
+         + save video files there. If a                                  
+      28 +   screenshot has to be taken by hand, say which one.          
+      29 +7. **Docs.** Add a section to `practice2/PROMPTS.md` (prompt us
+         +ed, what the agent did, how it                                 
+      30 +   was verified, and "Our review and fixes" left for the team t
+         +o fill in), and one line + a curl                              
+      31 +   example to `practice2/README.md` (create it if it does not e
+         +xist).                                                         
+      32 +                                                               
+      33 +Do not modify `seminar2/`, `practice1/` or `first_seminar/`. Do
+         + not commit or push.                                           
+      34 +Finish with a short summary: files changed, test results and wh
+         +at is left for the team.                                       
+  ⎿  … +1 file changed
+     .claude/commands/verify.md
+
+● Two inherited test lines are 101 characters long, so /verify would fail from
+  day one. I'll wrap them (formatting only), log this step in PROMPTS.md, and
+  run the exact commands from verify.md.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran
+      python - <<'EOF'…)
+  ⎿  flake8 exit 0
+     staged exit 1 (1 = none found)
+     ==> /tmp/tmp.XSOx68njZX/a.txt <==
+     … +14 lines (ctrl+o to expand)
+  ⎿  Created practice2/PROMPTS.md +24
+       1 +# Prompts log – Practice 2 (Codec Wars)                        
+       2 +                                                               
+       3 +## Exercise 1 - Agent setup and repository conventions         
+       4 +                                                               
+       5 +**Prompt**                                                     
+       6 +> We are starting Practice 2 (Codec Wars) inside `practice2/`, 
+         +which is a copy of `seminar2`. Before implementing new features
+         +, let's improve our agent setup and repository conventions:    
+       7 +>                                                              
+       8 +> 1. **Rewrite `practice2/AI_CONTEXT.md`:** project goal, folde
+         +r structure, coding & repo rules, testing instructions and less
+         +ons learned from Seminar 2.                                    
+       9 +> 2. **Create reusable slash commands in `.claude/commands/`:**
+         + `new-endpoint.md` (step-by-step checklist for any new endpoint
+         +) and `verify.md` (full pytest suite, PEP8, no video files stag
+         +ed, status summary).                                           
+      10 +> 3. **Constraints:** do not modify `seminar2`, `practice1`, or
+         + `first_seminar`. Do not commit any changes yet.               
+      11 +                                                               
+      12 +(Shortened; the full prompt is in the agent log.)              
+      13 +                                                               
+      14 +**What the agent did**                                         
+      15 +- Rewrote `AI_CONTEXT.md` for Practice 2 and created the `/new-
+         +endpoint` and `/verify` commands.                              
+      16 +- Added the missing media extensions to the root `.gitignore` (
+         +`.webm`, `.ts`, `.m4s`, `.ivf`...).                            
+      17 +- Added `flake8` to `requirements.txt` and a `.flake8` file (ma
+         +x line length 99).                                             
+      18 +- Wrapped two test lines that were longer than 99 characters (n
+         +o change in behaviour).                                        
+      19 +                                                               
+      20 +**Our review and fixes**                                       
+      21 +- _To be filled in by the team._                               
+      22 +                                                               
+      23 +**How it was verified**                                        
+      24 +- The commands inside `verify.md` were run: tests, PEP8 and sta
+         +ged files check.                                               
+  ⎿  Updated practice2/tests/test_histogram.py +2 -1
+      104      """Every input format gives the same layout, also gray (no
+            chroma) and 10 bits."""
+      105      source = tmp_path / "source.mp4"
+      106      run_ffmpeg([
+      107 -        *_video_input("testsrc2", duration=0.2), "-c:v", "libx
+          -264", "-pix_fmt", pix_fmt, str(source),                       
+      107 +        *_video_input("testsrc2", duration=0.2),              
+      108 +        "-c:v", "libx264", "-pix_fmt", pix_fmt, str(source),  
+      109      ])
+      110      video = _video_stream(_save_output(_post(source), tmp_path
+           ))
+      111      assert (video["width"], video["height"]) == (WIDTH + PANEL
+           _WIDTH, HEIGHT)
+  ⎿  Updated practice2/tests/test_resolution.py +3 -1
+      103      "width,height",
+      104      [(0, 120), (160, -2), (99999, 120), ("abc", 120), (161, 12
+           0), (160, 121)],
+      105  )
+      106 -def test_resolution_rejects_invalid_sizes(sample_video: Path, 
+          -width: object, height: object) -> None:                       
+      106 +def test_resolution_rejects_invalid_sizes(                    
+      107 +    sample_video: Path, width: object, height: object         
+      108 +) -> None:                                                    
+      109      """Zero/negative/huge/non-numeric/odd sizes are rejected w
+           ith 422."""
+      110      response = _post(sample_video, width, height)
+      111      assert response.status_code == 422
+  ⎿  (timeout 3m 20s)
+
+● The Practice 2 agent setup is ready and nothing is committed. I ran the three
+  checks from the new /verify command: all 125 tests pass, PEP8 is clean, and no
+  video files are staged. seminar2, practice1 and first_seminar are unchanged.
+
+  What you asked for
+  - practice2/AI_CONTEXT.md: rewritten with all the sections you listed. I kept
+    the parts of the old file that still apply, such as the endpoint
+    conventions, Big Buck Bunny paths and git rules. I also added a list of
+    existing helpers to reuse and the FFmpeg encoders available here for all
+    four codecs.
+  - /new-endpoint <description>: the step-by-step checklist, from reading the
+    context to updating the docs.
+  - /verify: only reports, and ends with a pass/fail table. It runs the tests in
+    two halves at the same time, about 39 s instead of 45 s, and picks up new
+    test files automatically.
+
+  Extra changes to review
+  - .gitignore: it didn't cover .webm, .ts, .m4s and other formats Practice 2
+    will generate, so I added them. HLS playlists (.m3u8) can still be committed
+    as evidence.
+  - PEP8 setup: no checker was installed, so I added flake8 to requirements.txt
+    and a practice2/.flake8 file. The maximum line length is 99, because 171
+    existing lines are over the default 79.
+  - Two test files: I wrapped one long line in each of test_histogram.py and
+    test_resolution.py, with no change in behaviour.
+  - practice2/PROMPTS.md: created with an entry for this step. I called it
+    "Exercise 1" after your branch name, and "Our review and fixes" is left for
+    you to fill in.
+
+  Before you commit
+  - evidence/ and agent_logs/ are empty, so git won't include them until they
+    contain a file.
+  - The prompt in PROMPTS.md is shortened and points to the agent log, so export
+    this conversation to practice2/agent_logs/.
+  - The API title in app/main.py still says "Seminar 2 API". I left it because
+    this step was only about setup.
+
+  If the new commands don't show up when you type /, restart Claude Code.
+
+✻ Crunched for 4m 51s · done 8:17 PM
