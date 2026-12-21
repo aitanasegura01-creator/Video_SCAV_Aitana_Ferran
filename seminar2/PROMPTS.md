@@ -223,3 +223,54 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 - Run by the agent through the HTTP API: `/bbb-container` with `bbb_20s.mp4` (20 s), and then `/tracks` with the
   returned MP4 (`screenshots/ex6_tracks.json`): `track_count` 4, with video h264 and audio aac, mp3 and ac3. The
   values match the direct `ffprobe` output.
+
+---
+
+## Exercise 7 - Macroblocks and motion vectors (`POST /motion-vectors`)
+
+**Prompts**
+1. First prompt:
+> Exercise 7 of the seminar (Macroblocks & motion vectors): Create an endpoint that receives a video and generates an output video visualizing its macroblocks and motion vectors using FFmpeg.
+> Follow our existing project structure (put the endpoint route in `app/` and the FFmpeg processing logic in `services/`).
+> Run the endpoint on our 5s Big Buck Bunny clip and extract a few sample frames as PNG images in `seminar2/screenshots/` (e.g., `ex7_frame1.png`, `ex7_frame2.png`, `ex7_frame3.png`) so we can visually inspect the result.
+> Add tests with `pytest` covering valid video generation and error handling (HTTP 400/422 for missing or invalid files).
+> Update `PROMPTS.md` with this prompt. Do not touch `practice1` or `first_seminar`.
+> Before implementing it, show me the exact FFmpeg command you plan to use.
+
+2. After reviewing the command:
+> Yes, implement it with the HTTP 400 for unsupported codecs. In PROMPTS.md, write down that drawgrid is only a fixed 16x16 grid and not the real macroblock partitions, and that codecview=block=true crashes in our FFmpeg version.
+
+**FFmpeg command**
+```bash
+ffmpeg -y -hide_banner -flags2 +export_mvs -i input.mp4 -map 0:v:0 -map 0:a? \
+  -vf "drawgrid=width=16:height=16:thickness=1:color=white@0.25,codecview=mv=pf+bf+bb" \
+  -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a copy -movflags +faststart output.mp4
+```
+
+**What the agent did**
+- Tested the command before writing code, and showed it to us for approval.
+- `services/motion.py`: `check_codec` rejects unsupported codecs and `draw_motion_vectors` runs the command.
+- `app/main.py`: `POST /motion-vectors` returns the MP4.
+- `tests/test_motion.py`: 11 tests (valid output, arrows drawn, grid every 16 pixels, MPEG-4 and MPEG-2 inputs, and
+  errors: missing, empty, text, audio-only, H.265 and VP9 files).
+
+**Limitations**
+- `drawgrid` is only a fixed 16x16 grid drawn on top of the image. It is not read from the video, so it does **not**
+  show the real macroblock partitions (16x8, 8x8, 4x4...). The arrows are the real vectors stored in the video.
+- `codecview=block=true`, the FFmpeg option for drawing the blocks, **crashes in our FFmpeg version** (6.1.1-3ubuntu5):
+  `corrupted double-linked list`, exit code 134. It failed in every run, also with one thread, so we do not use it.
+- I-frames have no motion vectors, so they only show the grid.
+- FFmpeg does not export the vectors of H.265 or VP9 (the video comes out without arrows and without any error), so
+  codecs other than H.264, MPEG-4 and MPEG-2 return 400.
+- Videos with rotation metadata (e.g. vertical phone videos): FFmpeg rotates the image but not the vectors, so the
+  arrows are drawn in the wrong place. Not handled.
+
+**What we had to fix by hand**
+- _First command: the agent proposed ffmpeg -flags2 +export_mvs -i input.mp4 -vf "drawgrid=width=16:height=16:thickness=1:color=white@0.25,codecview=mv=pf+bf+bb" -c:v libx264 -preset veryfast -crf 18 output.mp4. What was wrong: drawgrid only draws a static 16x16 pixel grid rather than the actual H.264 macroblock partitions, and FFmpeg's own block option (codecview=block=true) crashed in our FFmpeg 6.1.1 (corrupted double-linked list, exit 134). What was correct: the motion vectors (-flags2 +export_mvs before -i with codecview=mv=pf+bf+bb) worked properly on the first try. How I verified it: I inspected the three PNG frames in seminar2/screenshots/: frame 1 (an I-frame at 0 s) shows only the grid and no arrows, while frames 2 and 3 show dense motion vector arrows on the moving rabbit and almost none on the static sky. Limitations: at 1080p the arrows are very small and hard to read without zooming in, and vertical mobile videos with rotation metadata can cause misaligned motion vectors._
+
+**How it was verified**
+- All of `seminar2/tests` -> 81 passed (11 new + 70 existing, run by the agent in separate parts).
+- Run by the agent through the HTTP API (uvicorn + curl) with a 1080p clip of about 5 s, cut from `bbb_20s.mp4` because there was
+  no 5 s clip in Drive: HTTP 200, 10.4 MB, 152 frames, AC3 audio kept, and it decodes without errors.
+- Frames taken from that output: `screenshots/ex7_frame1.png` (0 s, I-frame: only the grid), `ex7_frame2.png` (2.5 s)
+  and `ex7_frame3.png` (3 s), both with arrows on the moving rabbit.

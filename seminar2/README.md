@@ -15,6 +15,7 @@ Run: `cd seminar2 && uvicorn app.main:app --reload` · Tests: `pytest seminar2/t
 | POST | `/video-info` | Returns JSON with the video's codec, profile, level, bitrate (video stream and whole file, bit/s), fps, pixel format, resolution and duration (s). Values the file does not provide are `null`. |
 | POST | `/bbb-container` | Cuts the first `duration` seconds (default 20, 1–600, anything else → 422) and returns one MP4 with 4 tracks: the original video (copied) + AAC mono + MP3 stereo 96 kb/s + AC3, all encoded from the first audio track. The audio is first exported to three temporary files (`.aac`, `.mp3`, `.ac3`), which are then packaged with the video. |
 | POST | `/tracks` | Returns JSON with the number of tracks of an MP4 (`track_count`) and the `index`, `codec_type` and `codec_name` of each one. Files that are not MP4/MOV → 400. |
+| POST | `/motion-vectors` | Returns the video (MP4, H.264, audio copied) with a 16x16 macroblock grid and its motion vectors drawn as arrows. The grid is fixed: it does not show the real partitions. Only H.264, MPEG-4 and MPEG-2 videos; other codecs → 400. |
 
 ```bash
 curl http://localhost:8000/health
@@ -40,4 +41,7 @@ curl -X POST http://localhost:8000/bbb-container \
   -F duration=20 -o bbb_container.mp4
 # number of tracks, with the type and codec of each one
 curl -X POST http://localhost:8000/tracks -F "video=@bbb_container.mp4"
+# macroblock grid and motion vectors
+curl -X POST http://localhost:8000/motion-vectors \
+  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" -o bbb_motion_vectors.mp4
 ```

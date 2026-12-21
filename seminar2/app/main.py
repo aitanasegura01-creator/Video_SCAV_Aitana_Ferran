@@ -12,6 +12,7 @@ from starlette.background import BackgroundTask
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
 from services.container import build_container
 from services.ffmpeg import FFmpegError
+from services.motion import draw_motion_vectors
 from services.resolution import change_resolution, get_resolution
 from services.tracks import get_tracks
 from services.video_info import get_video_info
@@ -197,3 +198,31 @@ def count_tracks(
         raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
     finally:  # only JSON is returned, so the file can be deleted right away
         shutil.rmtree(workdir, ignore_errors=True)
+
+
+@app.post("/motion-vectors", response_class=FileResponse)
+def show_motion_vectors(
+    video: UploadFile = File(..., description="H.264, MPEG-4 or MPEG-2 video"),
+) -> FileResponse:
+    """Return the video with its macroblock grid and motion vectors drawn (MP4, H.264).
+
+    The grid is a fixed 16x16 one: it does not show the smaller partitions.
+    Other codecs return 400, because FFmpeg cannot export their motion vectors.
+    """
+    workdir = tempfile.mkdtemp(prefix="s2_motion_")
+    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
+    try:
+        input_path = _save_upload(video, workdir)
+        output_path = str(Path(workdir) / "output.mp4")
+        draw_motion_vectors(input_path, output_path)
+    except FFmpegError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+
+    stem = Path(video.filename or "video").stem
+    return FileResponse(
+        output_path,
+        media_type="video/mp4",
+        filename=f"{stem}_motion_vectors.mp4",
+        background=cleanup,  # delete the temp folder after sending the file
+    )
