@@ -12,6 +12,7 @@ from starlette.background import BackgroundTask
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
 from services.container import build_container
 from services.ffmpeg import FFmpegError
+from services.histogram import draw_histogram
 from services.motion import draw_motion_vectors
 from services.resolution import change_resolution, get_resolution
 from services.tracks import get_tracks
@@ -224,5 +225,33 @@ def show_motion_vectors(
         output_path,
         media_type="video/mp4",
         filename=f"{stem}_motion_vectors.mp4",
+        background=cleanup,  # delete the temp folder after sending the file
+    )
+
+
+@app.post("/histogram", response_class=FileResponse)
+def show_histogram(
+    video: UploadFile = File(..., description="Video to analyse"),
+) -> FileResponse:
+    """Return the video with its real-time YUV histogram on the right (MP4, H.264).
+
+    The panel has three separate plots, from top to bottom: Y, U and V. The output
+    has the height of the input and is wider by half of that height.
+    """
+    workdir = tempfile.mkdtemp(prefix="s2_histogram_")
+    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
+    try:
+        input_path = _save_upload(video, workdir)
+        output_path = str(Path(workdir) / "output.mp4")
+        draw_histogram(input_path, output_path)
+    except FFmpegError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+
+    stem = Path(video.filename or "video").stem
+    return FileResponse(
+        output_path,
+        media_type="video/mp4",
+        filename=f"{stem}_histogram.mp4",
         background=cleanup,  # delete the temp folder after sending the file
     )
