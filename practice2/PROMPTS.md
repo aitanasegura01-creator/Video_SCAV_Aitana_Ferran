@@ -43,3 +43,38 @@
   some encoders and an FFmpeg failure are simulated.
 - Full suite (132 tests passed) and flake8 without problems.
 - Real call to the running API, saved in `evidence/ex1_codecs.txt`.
+
+## Exercise 2 - Multi-codec converter (POST /convert)
+
+**Prompt**
+> /new-endpoint Implement `POST /convert` in `practice2/`: an endpoint that receives an uploaded video file and a target `codec` parameter (`vp8`, `vp9`, `h265`, or `av1`), transcodes the video using FFmpeg, and returns the converted video file.
+>
+> 1. **Containers & audio:** VP8/VP9 as `.webm` with Opus; H.265 as `.mp4` with AAC and `-tag:v hvc1`; AV1 as `.mp4` with AAC. Only the first audio track, in stereo.
+> 2. **Encoders:** use the configurations of `services/codecs.py`, with a fast `libsvtav1` preset (8 or 10).
+> 3. **Reusable service:** a single function with optional `bitrate` (kbit/s) and `height`, to be reused in exercises 3 and 4.
+> 4. **Errors:** 422 for an unknown codec, 400 for a missing, empty or invalid video.
+> 5. **Tests and evidence:** 1 s clips in the tests; ffprobe summary of 5 s of Big Buck Bunny in the 4 codecs.
+> 6. **Constraints:** PEP8, clear comments, do not touch the other folders, do not commit.
+
+(Shortened; the full prompt is in the agent log.)
+
+**What the agent did**
+- Extended `services/codecs.py`: each codec now has a `CodecConfig` (encoder, preset, default
+  quality, audio encoder, container). It replaces the old `CODEC_ENCODERS` table.
+- Created `services/transcode.py` with `transcode(input, output, codec, bitrate, height)`.
+  Without `bitrate` it uses constant quality; with it, an average target bitrate.
+- Added the `POST /convert` route in `app/main.py` and `tests/test_convert.py`.
+- Chose preset 10 for AV1: in a quick test with 5 s of 1080p it took 11 s, against 25 s with
+  preset 8.
+- Problems found while testing the encoders: VP8 without a bitrate is limited to 256 kbit/s
+  (fixed with `-crf 10 -b:v 8M`), and `libx265` and `libsvtav1` fail with odd sizes (the size
+  is rounded down to even numbers).
+
+**Our review and fixes**
+- _To be filled in by the team._
+
+**How it was verified**
+- Tests: codec, container, size and audio of every output checked with ffprobe, `bitrate` and
+  `height` in the 4 codecs, and the 400/422 cases.
+- Full suite (163 tests passed) and flake8 without problems.
+- Real calls to the running API with Big Buck Bunny, saved in `evidence/ex2_convert.txt`.

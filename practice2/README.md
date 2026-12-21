@@ -22,3 +22,12 @@ is at `http://localhost:8000/docs`.
   ```bash
   curl http://localhost:8000/codecs
   ```
+- `POST /convert` – converts the uploaded video to `codec`: `vp8` or `vp9` (WebM, Opus), `h265`
+  or `av1` (MP4, AAC). Optional: `bitrate` (kbit/s) and `height` (even, keeps the aspect ratio).
+  Only the first audio track is kept, as stereo.
+
+  ```bash
+  curl -F video=@input.mp4 -F codec=vp9 http://localhost:8000/convert -o output.webm
+  curl -F video=@input.mp4 -F codec=av1 -F bitrate=1000 -F height=720 \
+    http://localhost:8000/convert -o output.mp4
+  ```

@@ -1,0 +1,48 @@
+Exercise 2 - POST /convert with the first 5 seconds of Big Buck Bunny
+Machine: Google Colab, 2 CPU cores. ffmpeg version 6.1.1-3ubuntu5
+Default quality of each codec (no bitrate, no height). One conversion at a time.
+Time = whole request on localhost (upload + encoding + download), almost all encoding.
+
+$ ffmpeg -i bbb_20s.mp4 -t 5 -map 0 -c copy bbb_5s.mp4
+Input: 1069022 bytes
+codec_name=h264|codec_type=video|width=1920|height=1080
+codec_name=ac3|codec_type=audio|channels=6
+
+== vp8 ==
+$ curl -F video=@bbb_5s.mp4 -F codec=vp8 http://localhost:8011/convert -o bbb_5s_vp8.webm
+HTTP 200, video/webm, 2059146 bytes, 6.354472 s
+$ ffprobe -show_entries format=format_name,duration,bit_rate:stream=... bbb_5s_vp8.webm
+codec_name=vp8|codec_type=video|codec_tag_string=[0][0][0][0]|width=1920|height=1080|pix_fmt=yuv420p
+codec_name=opus|codec_type=audio|codec_tag_string=[0][0][0][0]|sample_rate=48000|channels=2
+format_name=matroska,webm|duration=5.066000|bit_rate=3251711
+
+== vp9 ==
+$ curl -F video=@bbb_5s.mp4 -F codec=vp9 http://localhost:8011/convert -o bbb_5s_vp9.webm
+HTTP 200, video/webm, 823821 bytes, 38.965149 s
+$ ffprobe -show_entries format=format_name,duration,bit_rate:stream=... bbb_5s_vp9.webm
+codec_name=vp9|codec_type=video|codec_tag_string=[0][0][0][0]|width=1920|height=1080|pix_fmt=yuv420p
+codec_name=opus|codec_type=audio|codec_tag_string=[0][0][0][0]|sample_rate=48000|channels=2
+format_name=matroska,webm|duration=5.066000|bit_rate=1300941
+
+== h265 ==
+$ curl -F video=@bbb_5s.mp4 -F codec=h265 http://localhost:8011/convert -o bbb_5s_h265.mp4
+HTTP 200, video/mp4, 451886 bytes, 21.052029 s
+$ ffprobe -show_entries format=format_name,duration,bit_rate:stream=... bbb_5s_h265.mp4
+codec_name=hevc|codec_type=video|codec_tag_string=hvc1|width=1920|height=1080|pix_fmt=yuv420p
+codec_name=aac|codec_type=audio|codec_tag_string=mp4a|sample_rate=48000|channels=2
+format_name=mov,mp4,m4a,3gp,3g2,mj2|duration=5.066667|bit_rate=713504
+
+== av1 ==
+$ curl -F video=@bbb_5s.mp4 -F codec=av1 http://localhost:8011/convert -o bbb_5s_av1.mp4
+HTTP 200, video/mp4, 560579 bytes, 9.550047 s
+$ ffprobe -show_entries format=format_name,duration,bit_rate:stream=... bbb_5s_av1.mp4
+codec_name=av1|codec_type=video|codec_tag_string=av01|width=1920|height=1080|pix_fmt=yuv420p
+codec_name=aac|codec_type=audio|codec_tag_string=mp4a|sample_rate=48000|channels=2
+format_name=mov,mp4,m4a,3gp,3g2,mj2|duration=5.066667|bit_rate=885124
+
+== Summary ==
+codec  video  audio  file   size              bytes   time(s)
+vp8    vp8    opus   webm   1920x1080       2059146       6.4
+vp9    vp9    opus   webm   1920x1080        823821      39.0
+h265   hevc   aac    mp4    1920x1080        451886      21.1
+av1    av1    aac    mp4    1920x1080        560579       9.6

@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
-from services.codecs import get_codecs
+from services.codecs import CODEC_CONFIGS, get_codecs
 from services.container import build_container
 from services.ffmpeg import FFmpegError
 from services.gop import get_gop
@@ -19,6 +19,7 @@ from services.motion import draw_motion_vectors
 from services.resolution import change_resolution, get_resolution
 from services.thumbnail import TimestampError, extract_thumbnail
 from services.tracks import get_tracks
+from services.transcode import transcode
 from services.video_info import get_video_info
 
 app = FastAPI(
@@ -32,6 +33,9 @@ MAX_DIMENSION = 7680
 
 # Longest clip (seconds) that /bbb-container can generate.
 MAX_CLIP_DURATION = 600
+
+# Highest video bitrate (kbit/s) that /convert accepts: the limit of SVT-AV1.
+MAX_BITRATE = 100_000
 
 
 @app.get("/health")
@@ -60,6 +64,47 @@ def _save_upload(upload: UploadFile, workdir: str) -> str:
     with open(input_path, "wb") as buffer:
         shutil.copyfileobj(upload.file, buffer)
     return input_path
+
+
+@app.post("/convert", response_class=FileResponse)
+def convert_video(
+    # Optional only for FastAPI: a missing file must give 400, not its automatic 422.
+    video: UploadFile | None = File(None, description="Video to convert (required)"),
+    codec: Literal["vp8", "vp9", "h265", "av1"] = Form(..., description="Target codec"),
+    bitrate: int | None = Form(
+        None, gt=0, le=MAX_BITRATE,
+        description="Video bitrate in kbit/s. Optional: constant quality without it.",
+    ),
+    height: int | None = Form(
+        None, gt=0, le=MAX_DIMENSION, multiple_of=2,
+        description="Output height (even). Optional: the size is kept without it.",
+    ),
+) -> FileResponse:
+    """Return the uploaded video converted to VP8, VP9, H.265 or AV1.
+
+    VP8 and VP9 are returned as WebM with Opus audio, H.265 and AV1 as MP4 with AAC audio.
+    Only the first audio track is kept, converted to stereo.
+    """
+    if video is None or not video.filename:
+        raise HTTPException(status_code=400, detail="no video file was uploaded")
+
+    config = CODEC_CONFIGS[codec]
+    workdir = tempfile.mkdtemp(prefix="p2_convert_")
+    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
+    try:
+        input_path = _save_upload(video, workdir)
+        output_path = str(Path(workdir) / f"output{config.extension}")
+        transcode(input_path, output_path, codec, bitrate, height)
+    except FFmpegError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+
+    return FileResponse(
+        output_path,
+        media_type=config.media_type,
+        filename=f"{Path(video.filename).stem}_{codec}{config.extension}",
+        background=cleanup,  # delete the temp folder after sending the file
+    )
 
 
 @app.post("/resolution", response_class=FileResponse)
