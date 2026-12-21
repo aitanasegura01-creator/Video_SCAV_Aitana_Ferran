@@ -3,7 +3,8 @@
 from pathlib import Path
 from typing import Any
 
-from services.ffmpeg import FFmpegError, probe_json, run_ffmpeg
+from services.ffmpeg import run_ffmpeg
+from services.probe import get_video_stream
 
 # Chroma subsampling format -> FFmpeg pixel format (planar YUV, 8 bits).
 PIXEL_FORMATS: dict[str, str] = {
@@ -38,10 +39,7 @@ def change_chroma(input_path: str, output_path: str, subsampling: str) -> None:
 
 def get_pixel_format(path: str) -> str:
     """Return the pixel format (e.g. ``yuv420p``) of the first video stream."""
-    streams = probe_json(path, ["-select_streams", "v:0"])["streams"]
-    if not streams:  # e.g. an audio-only file
-        raise FFmpegError("the file has no video stream")
-    return streams[0].get("pix_fmt", "unknown")
+    return get_video_stream(path).get("pix_fmt", "unknown")
 
 
 def _describe_file(path: str) -> dict[str, Any]:

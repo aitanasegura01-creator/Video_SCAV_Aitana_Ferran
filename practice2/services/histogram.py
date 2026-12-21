@@ -1,6 +1,7 @@
 """Exercise: show the YUV histogram next to the video with FFmpeg."""
 
-from services.ffmpeg import FFmpegError, probe_json, run_ffmpeg
+from services.ffmpeg import run_ffmpeg
+from services.probe import check_is_video
 
 # 8-bit YUV formats. The histogram is computed in one of these, so RGB, gray and
 # 10-bit videos also give three plots (Y, U, V) with 256 levels.
@@ -23,24 +24,6 @@ FILTER_GRAPH = ";".join([
     f"[scaled]{_label('Y', 0)},{_label('U', 1)},{_label('V', 2)}[panel]",
     "[original][panel]hstack,format=yuv420p[out]",
 ])
-
-
-def check_is_video(path: str) -> None:
-    """Raise ``FFmpegError`` if the file is an image, a text or has no video track.
-
-    FFmpeg can open images and .txt files as if they were videos.
-    """
-    info = probe_json(path)
-    format_name = info["format"]["format_name"]
-    if format_name in ("image2", "tty") or format_name.endswith("_pipe"):
-        raise FFmpegError(f"the file is not a video (format {format_name!r})")
-    has_video = any(
-        stream.get("codec_type") == "video"
-        and not stream.get("disposition", {}).get("attached_pic")  # cover image
-        for stream in info["streams"]
-    )
-    if not has_video:
-        raise FFmpegError("the file has no video track")
 
 
 def draw_histogram(input_path: str, output_path: str) -> None:

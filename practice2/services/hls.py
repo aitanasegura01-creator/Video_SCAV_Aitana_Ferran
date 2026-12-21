@@ -48,18 +48,8 @@ def _read_segments(playlist: Path) -> list[tuple[float, int]]:
     return segments
 
 
-def get_bandwidth(segments: list[tuple[float, int]]) -> tuple[int, int]:
-    """Return the peak and the average bitrate (bit/s) of a list of (duration, size).
-
-    They are measured in the real segments, so they include the audio and the .ts overhead,
-    which the target bitrate of the ladder does not. The peak is the one that HLS defines for
-    BANDWIDTH: the largest bitrate of any group of consecutive segments that lasts between 0.5
-    and 1.5 times the target duration. A very short last segment is not a peak by itself.
-    See https://www.rfc-editor.org/rfc/rfc8216#section-4.1
-    """
-    total_duration = sum(duration for duration, _ in segments)
-    if total_duration <= 0:
-        raise FFmpegError("the video is too short to be segmented")
+def _get_peak_bitrate(segments: list[tuple[float, int]]) -> float:
+    """Return the largest bitrate (bit/s) of the groups of segments that HLS considers."""
     # The longest segment, and not the rounded #EXT-X-TARGETDURATION, so there is always at
     # least one valid group, also in clips shorter than a second.
     target = max(duration for duration, _ in segments)
@@ -73,8 +63,23 @@ def get_bandwidth(segments: list[tuple[float, int]]) -> tuple[int, int]:
                 break
             if group_duration >= 0.5 * target:
                 peak = max(peak, group_size * 8 / group_duration)
+    return peak
+
+
+def get_bandwidth(segments: list[tuple[float, int]]) -> tuple[int, int]:
+    """Return the peak and the average bitrate (bit/s) of a list of (duration, size).
+
+    They are measured in the real segments, so they include the audio and the .ts overhead,
+    which the target bitrate of the ladder does not. The peak is the one that HLS defines for
+    BANDWIDTH: the largest bitrate of any group of consecutive segments that lasts between 0.5
+    and 1.5 times the target duration. A very short last segment is not a peak by itself.
+    See https://www.rfc-editor.org/rfc/rfc8216#section-4.1
+    """
+    total_duration = sum(duration for duration, _ in segments)
+    if total_duration <= 0:
+        raise FFmpegError("the video is too short to be segmented")
     average = sum(size for _, size in segments) * 8 / total_duration
-    return round(peak), round(average)
+    return round(_get_peak_bitrate(segments)), round(average)
 
 
 def _get_codecs(path: str) -> str | None:

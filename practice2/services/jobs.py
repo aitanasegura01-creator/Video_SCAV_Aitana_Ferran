@@ -109,6 +109,10 @@ class JobRunner:
             for name, value in fields.items():
                 setattr(self._jobs[job_id], name, value)
 
+    def _fail(self, job_id: str, error: str) -> None:
+        """Mark a job as failed, with the message for the client."""
+        self._update(job_id, status="failed", current_step="Failed", error=error)
+
     def _run_forever(self) -> None:
         """Run the jobs of the queue, one after the other."""
         while (item := self._queue.get()) is not None:
@@ -126,25 +130,37 @@ class JobRunner:
         try:
             result = work(report)
         except FFmpegError as exc:
-            self._update(
-                job_id, status="failed", current_step="Failed",
-                error=f"FFmpeg error: {exc.stderr}",
-            )
+            self._fail(job_id, f"FFmpeg error: {exc.stderr}")
         except JobCancelled:
-            self._update(
-                job_id, status="failed", current_step="Failed", error="the server was stopped"
-            )
+            self._fail(job_id, "the server was stopped")
         except Exception:  # a bug or a full disk: the job must not stay "running" for ever
             logger.exception("job %s failed", job_id)
-            self._update(
-                job_id, status="failed", current_step="Failed",
-                error="internal error, see the log of the server",
-            )
+            self._fail(job_id, "internal error, see the log of the server")
         else:
             self._update(
                 job_id, status="completed", progress=100.0, current_step="Completed",
                 result=result,
             )
+
+
+def _convert(
+    input_path: str, output_dir: str, codec: str, on_progress: StepCallback
+) -> dict[str, Any]:
+    """Encode the video with ``codec`` in ``output_dir`` and describe the file."""
+    output = Path(output_dir) / f"{codec}{CODEC_CONFIGS[codec].extension}"
+    step = f"Encoding {codec.upper()}"
+    on_progress(0, step)
+    transcode(
+        input_path, str(output), codec, on_progress=lambda fraction: on_progress(fraction, step)
+    )
+    width, height = get_resolution(str(output))
+    return {
+        "name": codec,
+        "width": width,
+        "height": height,
+        "size_bytes": os.path.getsize(output),
+        "file": output.name,
+    }
 
 
 def process_video(
@@ -172,18 +188,4 @@ def process_video(
         ]
     if action != "convert" or codec is None:
         raise ValueError(f"unknown action {action!r}, or convert without a codec")
-
-    output = Path(output_dir) / f"{codec}{CODEC_CONFIGS[codec].extension}"
-    step = f"Encoding {codec.upper()}"
-    on_progress(0, step)
-    transcode(
-        input_path, str(output), codec, on_progress=lambda fraction: on_progress(fraction, step)
-    )
-    width, height = get_resolution(str(output))
-    return [{
-        "name": codec,
-        "width": width,
-        "height": height,
-        "size_bytes": os.path.getsize(output),
-        "file": output.name,
-    }]
+    return [_convert(input_path, output_dir, codec, on_progress)]

@@ -1,0 +1,227 @@
+Exercise 8 - metrics BEFORE the refactor (commit 32b342c)
+
+$ cloc practice2/app practice2/services
+github.com/AlDanial/cloc v 1.98  T=0.08 s (293.8 files/s, 34244.9 lines/s)
+-------------------------------------------------------------------------------
+Language                     files          blank        comment           code
+-------------------------------------------------------------------------------
+Python                          18            333            402           1300
+JavaScript                       2             35             35            231
+HTML                             2             17             10            164
+CSS                              1             15              4            135
+-------------------------------------------------------------------------------
+SUM:                            23            400            451           1830
+-------------------------------------------------------------------------------
+
+$ cd practice2 && pytest --cov=app --cov=services --cov-report=term-missing
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /content/Video_SCAV_Aitana_Ferran/practice2
+plugins: cov-7.1.0, langsmith-0.17.0, platformdirs-4.15.1, anyio-4.16.0, typeguard-4.7.0
+collected 254 items
+
+tests/test_api.py .                                                      [  0%]
+tests/test_benchmark.py .........                                        [  3%]
+tests/test_chroma.py ...............                                     [  9%]
+tests/test_codecs.py .......                                             [ 12%]
+tests/test_container.py ..............                                   [ 18%]
+tests/test_convert.py ...............................................    [ 36%]
+tests/test_gop.py ..........                                             [ 40%]
+tests/test_histogram.py ..............                                   [ 46%]
+tests/test_hls.py ................                                       [ 52%]
+tests/test_jobs.py ..........................                            [ 62%]
+tests/test_jobs_list.py ........                                         [ 65%]
+tests/test_ladder.py ................                                    [ 72%]
+tests/test_motion.py ...........                                         [ 76%]
+tests/test_resolution.py .....................                           [ 84%]
+tests/test_thumbnail.py ....................                             [ 92%]
+tests/test_tracks.py ..........                                          [ 96%]
+tests/test_video_info.py .........                                       [100%]
+
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.18-final-0 _______________
+
+Name                     Stmts   Miss  Cover   Missing
+------------------------------------------------------
+app/__init__.py              0      0   100%
+app/main.py                277      2    99%   40-41
+services/__init__.py         0      0   100%
+services/benchmark.py       32      0   100%
+services/chroma.py          28      1    96%   26
+services/codecs.py          22      0   100%
+services/container.py       24      0   100%
+services/ffmpeg.py          53      2    96%   69-70
+services/gop.py             16      1    94%   28
+services/histogram.py       16      0   100%
+services/hls.py             68      1    99%   85
+services/jobs.py            96      1    99%   174
+services/ladder.py          46      0   100%
+services/motion.py          14      0   100%
+services/resolution.py      13      1    92%   14
+services/thumbnail.py       20      2    90%   21, 45
+services/tracks.py           8      0   100%
+services/transcode.py       54      0   100%
+services/video_info.py      31      2    94%   25, 32
+services/vmaf.py            25      0   100%
+------------------------------------------------------
+TOTAL                      843     13    98%
+======================= 254 passed in 138.11s (0:02:18) ========================
+
+$ radon cc practice2/app practice2/services -s -a
+practice2/app/main.py
+    F 337:0 resize_video - B (9)
+    F 160:0 create_ladder - B (6)
+    F 259:0 create_job - B (6)
+    F 119:0 convert_video - A (4)
+    F 222:0 create_hls - A (4)
+    F 562:0 create_thumbnail - A (4)
+    F 105:0 _save_upload - A (3)
+    F 378:0 convert_chroma - A (3)
+    F 442:0 create_bbb_container - A (3)
+    F 488:0 show_motion_vectors - A (3)
+    F 516:0 show_histogram - A (3)
+    F 97:0 list_codecs - A (2)
+    F 205:0 _describe_stream - A (2)
+    F 324:0 get_job - A (2)
+    F 405:0 compare_chroma - A (2)
+    F 424:0 video_info - A (2)
+    F 474:0 count_tracks - A (2)
+    F 544:0 explore_gop - A (2)
+    F 38:0 lifespan - A (1)
+    F 85:0 show_gui - A (1)
+    F 91:0 health_check - A (1)
+    F 253:0 show_player - A (1)
+    F 312:0 list_jobs - A (1)
+practice2/services/thumbnail.py
+    F 14:0 extract_thumbnail - B (6)
+    C 10:0 TimestampError - A (1)
+practice2/services/resolution.py
+    F 6:0 build_scale_filter - A (5)
+    F 20:0 change_resolution - A (1)
+    F 44:0 get_resolution - A (1)
+practice2/services/transcode.py
+    F 55:0 transcode - B (9)
+    F 21:0 _build_rate_args - B (6)
+    F 39:0 _build_gop_args - A (4)
+practice2/services/benchmark.py
+    F 22:0 get_rate_options - A (2)
+    F 33:0 get_video_bitrate - A (2)
+    F 44:0 benchmark_codec - A (2)
+    F 80:0 run_benchmark - A (2)
+practice2/services/ladder.py
+    F 72:0 build_ladder - A (5)
+    F 33:0 get_display_height - A (4)
+    F 48:0 select_rungs - A (4)
+    F 63:0 _scale_progress - A (2)
+practice2/services/video_info.py
+    F 20:0 _parse_fps - A (5)
+    F 29:0 _parse_level - A (5)
+    F 37:0 get_video_info - A (4)
+    F 12:0 _to_number - A (2)
+practice2/services/motion.py
+    F 18:0 check_codec - A (3)
+    F 31:0 draw_motion_vectors - A (1)
+practice2/services/vmaf.py
+    F 20:0 is_vmaf_available - A (5)
+    F 15:0 get_vmaf_binary - A (2)
+    F 31:0 measure_vmaf - A (2)
+practice2/services/gop.py
+    F 10:0 get_gop - C (11)
+    F 47:0 encode_gop - A (1)
+practice2/services/histogram.py
+    F 28:0 check_is_video - B (6)
+    F 10:0 _label - A (1)
+    F 46:0 draw_histogram - A (1)
+practice2/services/hls.py
+    F 51:0 get_bandwidth - B (9)
+    F 39:0 _read_segments - A (5)
+    F 80:0 _get_codecs - A (4)
+    F 105:0 build_hls - A (4)
+    F 90:0 build_master_playlist - A (3)
+    F 20:0 _package_rendition - A (1)
+practice2/services/container.py
+    F 34:0 export_audio_files - A (2)
+    F 54:0 package_tracks - A (2)
+    F 18:0 trim_video - A (1)
+    F 64:0 build_container - A (1)
+practice2/services/tracks.py
+    F 8:0 get_tracks - A (3)
+practice2/services/jobs.py
+    F 150:0 process_video - B (8)
+    M 117:4 JobRunner._run - A (5)
+    M 85:4 JobRunner.list_jobs - A (4)
+    C 51:0 JobRunner - A (3)
+    M 67:4 JobRunner.submit - A (2)
+    M 79:4 JobRunner.get - A (2)
+    M 95:4 JobRunner.stop - A (2)
+    M 106:4 JobRunner._update - A (2)
+    M 112:4 JobRunner._run_forever - A (2)
+    F 28:0 _now - A (1)
+    C 33:0 JobCancelled - A (1)
+    C 38:0 Job - A (1)
+    M 58:4 JobRunner.__init__ - A (1)
+practice2/services/ffmpeg.py
+    F 49:0 run_ffmpeg_with_progress - B (9)
+    F 28:0 _run - A (3)
+    F 95:0 probe_json - A (2)
+    F 101:0 get_duration - A (2)
+    C 19:0 FFmpegError - A (2)
+    F 39:0 run_ffmpeg - A (1)
+    F 90:0 run_ffprobe - A (1)
+    M 22:4 FFmpegError.__init__ - A (1)
+practice2/services/codecs.py
+    F 92:0 get_available_encoders - A (4)
+    F 101:0 get_codecs - A (3)
+    C 10:0 CodecConfig - A (1)
+practice2/services/chroma.py
+    F 18:0 change_chroma - A (2)
+    F 39:0 get_pixel_format - A (2)
+    F 57:0 compare_chroma_sizes - A (2)
+    F 47:0 _describe_file - A (1)
+
+92 blocks (classes, functions, methods) analyzed.
+Average complexity: A (3.010869565217391)
+
+$ radon mi practice2/app practice2/services
+practice2/app/__init__.py - A
+practice2/app/main.py - A
+practice2/services/__init__.py - A
+practice2/services/thumbnail.py - A
+practice2/services/resolution.py - A
+practice2/services/transcode.py - A
+practice2/services/benchmark.py - A
+practice2/services/ladder.py - A
+practice2/services/video_info.py - A
+practice2/services/motion.py - A
+practice2/services/vmaf.py - A
+practice2/services/gop.py - A
+practice2/services/histogram.py - A
+practice2/services/hls.py - A
+practice2/services/container.py - A
+practice2/services/tracks.py - A
+practice2/services/jobs.py - A
+practice2/services/ffmpeg.py - A
+practice2/services/codecs.py - A
+practice2/services/chroma.py - A
+
+$ radon mi practice2/app practice2/services -s   (extra: numeric scores)
+practice2/app/__init__.py - A (100.00)
+practice2/app/main.py - A (43.24)
+practice2/services/__init__.py - A (100.00)
+practice2/services/thumbnail.py - A (84.22)
+practice2/services/resolution.py - A (89.10)
+practice2/services/transcode.py - A (67.73)
+practice2/services/benchmark.py - A (75.11)
+practice2/services/ladder.py - A (70.97)
+practice2/services/video_info.py - A (75.03)
+practice2/services/motion.py - A (94.15)
+practice2/services/vmaf.py - A (81.30)
+practice2/services/gop.py - A (83.39)
+practice2/services/histogram.py - A (86.20)
+practice2/services/hls.py - A (63.13)
+practice2/services/container.py - A (84.04)
+practice2/services/tracks.py - A (99.57)
+practice2/services/jobs.py - A (55.26)
+practice2/services/ffmpeg.py - A (72.84)
+practice2/services/codecs.py - A (81.93)
+practice2/services/chroma.py - A (79.41)

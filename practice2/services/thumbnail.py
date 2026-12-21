@@ -3,12 +3,29 @@
 from pathlib import Path
 
 from services.ffmpeg import FFmpegError, run_ffmpeg
-from services.histogram import check_is_video
+from services.probe import check_is_video
 from services.video_info import get_video_info
 
 
 class TimestampError(ValueError):
     """Raised when the requested timestamp is outside the video."""
+
+
+def _get_seek_time(path: str, timestamp: float) -> float:
+    """Return where FFmpeg has to seek to find a frame, or raise ``TimestampError``."""
+    info = get_video_info(path)
+    duration, fps = info["duration"], info["fps"]
+    if duration is None:  # some raw formats do not give it
+        return timestamp
+    if timestamp > duration:
+        raise TimestampError(
+            f"timestamp ({timestamp:g} s) exceeds the video duration ({duration:g} s)"
+        )
+    if not fps:
+        return timestamp
+    # No frame starts after the last one, so FFmpeg would write nothing.
+    # 1.5 frames before the end is just before the start of the last frame.
+    return max(0.0, min(timestamp, duration - 1.5 / fps))
 
 
 def extract_thumbnail(input_path: str, output_path: str, timestamp: float) -> None:
@@ -20,19 +37,7 @@ def extract_thumbnail(input_path: str, output_path: str, timestamp: float) -> No
     if timestamp < 0:
         raise TimestampError("timestamp must not be negative")
     check_is_video(input_path)
-    info = get_video_info(input_path)
-    duration, fps = info["duration"], info["fps"]
-    seek = timestamp
-    if duration is not None:  # some raw formats do not give it
-        if timestamp > duration:
-            raise TimestampError(
-                f"timestamp ({timestamp:g} s) exceeds the video duration ({duration:g} s)"
-            )
-        if fps:
-            # No frame starts after the last one, so FFmpeg would write nothing.
-            # 1.5 frames before the end is just before the start of the last frame.
-            seek = max(0.0, min(timestamp, duration - 1.5 / fps))
-
+    seek = _get_seek_time(input_path, timestamp)
     run_ffmpeg([
         "-ss", f"{seek:.6f}", "-i", input_path,  # -ss before -i: fast seek
         "-map", "0:V:0",  # V (not v) ignores audio cover images

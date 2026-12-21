@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import Any
 
 from services.codecs import CODEC_CONFIGS
-from services.ffmpeg import ProgressCallback, StepCallback, probe_json
-from services.histogram import check_is_video
+from services.ffmpeg import ProgressCallback, StepCallback
+from services.probe import check_is_video, get_video_stream
 from services.resolution import get_resolution
 from services.transcode import transcode
 
@@ -37,7 +37,7 @@ def get_display_height(path: str) -> int:
     rotation before the filters, so with 90 or 270 degrees the height is the stored width.
     """
     # V (not v) ignores audio cover images, the same as transcode()
-    stream = probe_json(path, ["-select_streams", "V:0"])["streams"][0]
+    stream = get_video_stream(path, "V:0")
     rotation = next(
         (data["rotation"] for data in stream.get("side_data_list", []) if "rotation" in data), 0
     )

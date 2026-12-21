@@ -1,0 +1,43 @@
+$ git diff --stat main
+(new files included with "git add -N"; this file is not counted)
+ practice2/AI_CONTEXT.md           |   6 +-
+ practice2/PROMPTS.md              |  73 +++++++
+ practice2/app/main.py             | 421 +++++++++++++++-----------------------
+ practice2/evidence/ex8_after.txt  | 256 +++++++++++++++++++++++
+ practice2/evidence/ex8_before.txt | 227 ++++++++++++++++++++
+ practice2/requirements.txt        |   2 +
+ practice2/services/chroma.py      |   8 +-
+ practice2/services/codecs.py      |   8 +-
+ practice2/services/ffmpeg.py      |  48 +++--
+ practice2/services/gop.py         |  39 ++--
+ practice2/services/histogram.py   |  21 +-
+ practice2/services/hls.py         |  31 +--
+ practice2/services/jobs.py        |  54 ++---
+ practice2/services/ladder.py      |   6 +-
+ practice2/services/motion.py      |   8 +-
+ practice2/services/probe.py       |  47 +++++
+ practice2/services/resolution.py  |   6 +-
+ practice2/services/thumbnail.py   |  33 +--
+ practice2/services/transcode.py   |  27 +--
+ practice2/services/video_info.py  |   5 +-
+ practice2/services/vmaf.py        |   6 +-
+ 21 files changed, 930 insertions(+), 402 deletions(-)
+
+$ git diff --stat main -- practice2/app practice2/services
+ practice2/app/main.py            | 421 ++++++++++++++++-----------------------
+ practice2/services/chroma.py     |   8 +-
+ practice2/services/codecs.py     |   8 +-
+ practice2/services/ffmpeg.py     |  48 +++--
+ practice2/services/gop.py        |  39 ++--
+ practice2/services/histogram.py  |  21 +-
+ practice2/services/hls.py        |  31 +--
+ practice2/services/jobs.py       |  54 ++---
+ practice2/services/ladder.py     |   6 +-
+ practice2/services/motion.py     |   8 +-
+ practice2/services/probe.py      |  47 +++++
+ practice2/services/resolution.py |   6 +-
+ practice2/services/thumbnail.py  |  33 +--
+ practice2/services/transcode.py  |  27 +--
+ practice2/services/video_info.py |   5 +-
+ practice2/services/vmaf.py       |   6 +-
+ 16 files changed, 368 insertions(+), 400 deletions(-)

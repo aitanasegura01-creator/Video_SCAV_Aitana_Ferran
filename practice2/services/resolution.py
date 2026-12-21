@@ -1,6 +1,7 @@
 """Exercise: change the resolution of a video with FFmpeg's scale filter."""
 
-from services.ffmpeg import probe_json, run_ffmpeg
+from services.ffmpeg import run_ffmpeg
+from services.probe import get_video_stream
 
 
 def build_scale_filter(width: int | None, height: int | None) -> str:
@@ -43,6 +44,5 @@ def change_resolution(
 
 def get_resolution(path: str) -> tuple[int, int]:
     """Return (width, height) of the first video stream of a file."""
-    info = probe_json(path, ["-select_streams", "v:0"])
-    stream = info["streams"][0]
+    stream = get_video_stream(path)
     return int(stream["width"]), int(stream["height"])

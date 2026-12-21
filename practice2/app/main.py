@@ -1,7 +1,9 @@
 """Practice 2 (Codec Wars) API: HTTP endpoints, with FFmpeg in the backend."""
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
+from dataclasses import dataclass
+from functools import partial
 import mimetypes
 import shutil
 import tempfile
@@ -10,8 +12,8 @@ import zipfile
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
@@ -20,11 +22,12 @@ from services.codecs import CODEC_CONFIGS, get_codecs
 from services.container import build_container
 from services.ffmpeg import FFmpegError, StepCallback
 from services.gop import get_gop
-from services.histogram import check_is_video, draw_histogram
+from services.histogram import draw_histogram
 from services.hls import MASTER_PLAYLIST, build_hls
 from services.jobs import JobRunner, JobStatus, process_video
 from services.ladder import build_ladder
 from services.motion import draw_motion_vectors
+from services.probe import check_is_video
 from services.resolution import change_resolution, get_resolution
 from services.thumbnail import TimestampError, extract_thumbnail
 from services.tracks import get_tracks
@@ -81,25 +84,43 @@ app.mount("/outputs", job_files, name="outputs")
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
 
-@app.get("/", response_class=FileResponse)
-def show_gui() -> FileResponse:
-    """Return the web GUI: upload a video, choose what to do, and watch the result."""
-    return FileResponse(APP_DIR / "static" / "index.html", media_type="text/html")
+@app.exception_handler(FFmpegError)
+def handle_ffmpeg_error(_request: Request, exc: FFmpegError) -> JSONResponse:
+    """Answer 400 with the FFmpeg message when the file of any endpoint cannot be processed."""
+    return JSONResponse({"detail": f"FFmpeg error: {exc.stderr}"}, status_code=400)
 
 
-@app.get("/health")
-def health_check() -> dict[str, str]:
-    """Report that the API process is ready to receive requests."""
-    return {"status": "ok"}
+@app.exception_handler(TimestampError)
+def handle_timestamp_error(_request: Request, exc: TimestampError) -> JSONResponse:
+    """Answer 422 when the requested timestamp is not inside the video."""
+    return JSONResponse({"detail": str(exc)}, status_code=422)
 
 
-@app.get("/codecs")
-def list_codecs() -> dict[str, Any]:
-    """Return the target codecs, the FFmpeg encoder of each one and its availability."""
-    try:
-        return {"codecs": get_codecs()}
-    except FFmpegError as exc:
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+@dataclass(frozen=True)
+class SavedUpload:
+    """An uploaded video, saved in its own temp folder."""
+
+    workdir: str
+    input_path: str
+    stem: str  # client filename without extension, only to name the downloads
+
+    def get_path(self, name: str) -> str:
+        """Return the path of a file of the temp folder."""
+        return str(Path(self.workdir) / name)
+
+    def send(
+        self, output_path: str, name_suffix: str, media_type: str = "video/mp4"
+    ) -> FileResponse:
+        """Return a file as ``<stem><name_suffix>`` and delete the temp folder after sending it.
+
+        The upload has to be opened with ``keep=True``, or the file would be already deleted.
+        """
+        return FileResponse(
+            output_path,
+            media_type=media_type,
+            filename=f"{self.stem}{name_suffix}",
+            background=BackgroundTask(shutil.rmtree, self.workdir, ignore_errors=True),
+        )
 
 
 def _save_upload(upload: UploadFile, workdir: str) -> str:
@@ -115,9 +136,56 @@ def _save_upload(upload: UploadFile, workdir: str) -> str:
     return input_path
 
 
+@contextmanager
+def _open_upload(video: UploadFile, prefix: str, keep: bool = False) -> Iterator[SavedUpload]:
+    """Save the video in a new temp folder, which is deleted at the end of the ``with`` block.
+
+    With ``keep`` it is only deleted if there is an error: the caller needs the files later.
+    """
+    workdir = tempfile.mkdtemp(prefix=prefix)
+    try:
+        yield SavedUpload(
+            workdir, _save_upload(video, workdir), Path(video.filename or "video").stem
+        )
+    except BaseException:
+        keep = False
+        raise
+    finally:
+        if not keep:
+            shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _require_video(video: UploadFile | None) -> UploadFile:
+    """Return the uploaded file, or answer 400 if there is none.
+
+    The endpoints that use it declare the file as optional, because for a required one FastAPI
+    answers 422.
+    """
+    if video is None or not video.filename:
+        raise HTTPException(status_code=400, detail="no video file was uploaded")
+    return video
+
+
+@app.get("/", response_class=FileResponse)
+def show_gui() -> FileResponse:
+    """Return the web GUI: upload a video, choose what to do, and watch the result."""
+    return FileResponse(APP_DIR / "static" / "index.html", media_type="text/html")
+
+
+@app.get("/health")
+def health_check() -> dict[str, str]:
+    """Report that the API process is ready to receive requests."""
+    return {"status": "ok"}
+
+
+@app.get("/codecs")
+def list_codecs() -> dict[str, Any]:
+    """Return the target codecs, the FFmpeg encoder of each one and its availability."""
+    return {"codecs": get_codecs()}
+
+
 @app.post("/convert", response_class=FileResponse)
 def convert_video(
-    # Optional only for FastAPI: a missing file must give 400, not its automatic 422.
     video: UploadFile | None = File(None, description="Video to convert (required)"),
     codec: Literal["vp8", "vp9", "h265", "av1"] = Form(..., description="Target codec"),
     bitrate: int | None = Form(
@@ -134,31 +202,16 @@ def convert_video(
     VP8 and VP9 are returned as WebM with Opus audio, H.265 and AV1 as MP4 with AAC audio.
     Only the first audio track is kept, converted to stereo.
     """
-    if video is None or not video.filename:
-        raise HTTPException(status_code=400, detail="no video file was uploaded")
-
+    video = _require_video(video)
     config = CODEC_CONFIGS[codec]
-    workdir = tempfile.mkdtemp(prefix="p2_convert_")
-    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
-    try:
-        input_path = _save_upload(video, workdir)
-        output_path = str(Path(workdir) / f"output{config.extension}")
-        transcode(input_path, output_path, codec, bitrate, height)
-    except FFmpegError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-
-    return FileResponse(
-        output_path,
-        media_type=config.media_type,
-        filename=f"{Path(video.filename).stem}_{codec}{config.extension}",
-        background=cleanup,  # delete the temp folder after sending the file
-    )
+    with _open_upload(video, "p2_convert_", keep=True) as upload:
+        output_path = upload.get_path(f"output{config.extension}")
+        transcode(upload.input_path, output_path, codec, bitrate, height)
+        return upload.send(output_path, f"_{codec}{config.extension}", config.media_type)
 
 
 @app.post("/ladder", response_model=None)  # the response can be JSON or a file
 def create_ladder(
-    # Optional only for FastAPI: a missing file must give 400, not its automatic 422.
     video: UploadFile | None = File(None, description="Video to encode (required)"),
     as_zip: bool = Form(
         False, description="Return a ZIP with the renditions instead of the JSON"
@@ -173,33 +226,18 @@ def create_ladder(
     files stay in the temp folder of the server, because their paths would be useless
     otherwise. With ``as_zip`` they are returned in a ZIP and deleted from the server.
     """
-    if video is None or not video.filename:
-        raise HTTPException(status_code=400, detail="no video file was uploaded")
+    with _open_upload(_require_video(video), "p2_ladder_", keep=True) as upload:
+        renditions = build_ladder(upload.input_path, upload.workdir)
+        if not as_zip:
+            Path(upload.input_path).unlink()  # only the renditions are kept
+            return {"renditions": renditions}
 
-    workdir = tempfile.mkdtemp(prefix="p2_ladder_")
-    try:
-        input_path = _save_upload(video, workdir)
-        renditions = build_ladder(input_path, workdir)
-    except FFmpegError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-
-    if not as_zip:
-        Path(input_path).unlink()  # only the renditions are kept
-        return {"renditions": renditions}
-
-    # Without compression (the default of zipfile): the videos are already compressed.
-    zip_path = str(Path(workdir) / "ladder.zip")
-    with zipfile.ZipFile(zip_path, "w") as archive:
-        for rendition in renditions:
-            archive.write(rendition["path"], Path(rendition["path"]).name)
-    return FileResponse(
-        zip_path,
-        media_type="application/zip",
-        filename=f"{Path(video.filename).stem}_ladder.zip",
-        # delete the temp folder after sending the file
-        background=BackgroundTask(shutil.rmtree, workdir, ignore_errors=True),
-    )
+        # Without compression (the default of zipfile): the videos are already compressed.
+        zip_path = upload.get_path("ladder.zip")
+        with zipfile.ZipFile(zip_path, "w") as archive:
+            for rendition in renditions:
+                archive.write(rendition["path"], Path(rendition["path"]).name)
+        return upload.send(zip_path, "_ladder.zip", "application/zip")
 
 
 def _describe_stream(stream_id: str, renditions: list[dict[str, Any]]) -> dict[str, Any]:
@@ -220,7 +258,6 @@ def _describe_stream(stream_id: str, renditions: list[dict[str, Any]]) -> dict[s
 
 @app.post("/hls")
 def create_hls(
-    # Optional only for FastAPI: a missing file must give 400, not its automatic 422.
     video: UploadFile | None = File(None, description="Video to stream (required)"),
 ) -> dict[str, Any]:
     """Encode the video with the H.264 ladder and package it as an HLS stream.
@@ -229,23 +266,13 @@ def create_hls(
     The stream stays in the server, under ``/hls/<stream_id>/``. The JSON has the URL of its
     master playlist, the URL of the web player and the data of each rendition.
     """
-    if video is None or not video.filename:
-        raise HTTPException(status_code=400, detail="no video file was uploaded")
-
     stream_id = uuid.uuid4().hex
-    workdir = tempfile.mkdtemp(prefix="p2_hls_")
-    try:
-        input_path = _save_upload(video, workdir)
-        stream_dir = Path(workdir) / "stream"
+    with _open_upload(_require_video(video), "p2_hls_") as upload:
+        stream_dir = Path(upload.get_path("stream"))
         stream_dir.mkdir()
-        renditions = build_hls(input_path, workdir, str(stream_dir))
+        renditions = build_hls(upload.input_path, upload.workdir, str(stream_dir))
         # Published only when it is complete, so an error never leaves half a stream.
         shutil.move(stream_dir, HLS_DIR / stream_id)
-    except FFmpegError as exc:
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-    finally:  # the uploaded video and the MP4 files of the ladder are not needed any more
-        shutil.rmtree(workdir, ignore_errors=True)
-
     return _describe_stream(stream_id, renditions)
 
 
@@ -255,9 +282,32 @@ def show_player() -> FileResponse:
     return FileResponse(APP_DIR / "static" / "player.html", media_type="text/html")
 
 
+def _run_job(
+    job_id: str, action: str, codec: str | None, upload: SavedUpload, on_progress: StepCallback
+) -> dict[str, Any]:
+    """Create the files of a job, publish them and return their URLs. It runs in the worker."""
+    try:
+        output_dir = Path(upload.get_path("output"))
+        output_dir.mkdir()
+        renditions = process_video(
+            action, upload.input_path, upload.workdir, str(output_dir), codec, on_progress
+        )
+        # Published only when it is complete, the same as in POST /hls
+        shutil.move(output_dir, (HLS_DIR if action == "hls" else JOBS_DIR) / job_id)
+    finally:
+        shutil.rmtree(upload.workdir, ignore_errors=True)
+    if action == "hls":
+        return _describe_stream(job_id, renditions)
+    return {
+        "renditions": [
+            {**rendition, "url": f"/outputs/{job_id}/{rendition['file']}"}
+            for rendition in renditions
+        ]
+    }
+
+
 @app.post("/jobs", status_code=202)  # 202 Accepted: the work is not finished yet
 def create_job(
-    # Optional only for FastAPI: a missing file must give 400, not its automatic 422.
     video: UploadFile | None = File(None, description="Video to process (required)"),
     action: Literal["convert", "ladder", "hls"] = Form(..., description="What to do with it"),
     codec: Literal["vp8", "vp9", "h265", "av1"] | None = Form(
@@ -272,40 +322,10 @@ def create_job(
     """
     if action == "convert" and codec is None:
         raise HTTPException(status_code=422, detail="codec is required when action is convert")
-    if video is None or not video.filename:
-        raise HTTPException(status_code=400, detail="no video file was uploaded")
-
     job_id = uuid.uuid4().hex
-    workdir = tempfile.mkdtemp(prefix="p2_job_")
-    try:
-        input_path = _save_upload(video, workdir)
-        check_is_video(input_path)  # now, so the client does not wait to know it
-    except FFmpegError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-
-    def work(on_progress: StepCallback) -> dict[str, Any]:
-        """Create the files, publish them and return their URLs. It runs in the worker."""
-        try:
-            output_dir = Path(workdir) / "output"
-            output_dir.mkdir()
-            renditions = process_video(
-                action, input_path, workdir, str(output_dir), codec, on_progress
-            )
-            # Published only when it is complete, the same as in POST /hls
-            shutil.move(output_dir, (HLS_DIR if action == "hls" else JOBS_DIR) / job_id)
-        finally:
-            shutil.rmtree(workdir, ignore_errors=True)
-        if action == "hls":
-            return _describe_stream(job_id, renditions)
-        return {
-            "renditions": [
-                {**rendition, "url": f"/outputs/{job_id}/{rendition['file']}"}
-                for rendition in renditions
-            ]
-        }
-
-    return jobs.submit(job_id, action, work)
+    with _open_upload(_require_video(video), "p2_job_", keep=True) as upload:
+        check_is_video(upload.input_path)  # now, so the client does not wait to know it
+    return jobs.submit(job_id, action, partial(_run_job, job_id, action, codec, upload))
 
 
 @app.get("/jobs")
@@ -348,30 +368,18 @@ def resize_video(
     Give ``width``, ``height`` or both. If only one is given, the other is
     computed keeping the aspect ratio (rounded to an even number).
     """
-    if width is None and height is None:
+    sizes = [size for size in (width, height) if size is not None]
+    if not sizes:
         raise HTTPException(status_code=422, detail="give at least width or height")
     # H.264 with yuv420p chroma subsampling needs even width and height.
-    if (width is not None and width % 2) or (height is not None and height % 2):
+    if any(size % 2 for size in sizes):
         raise HTTPException(status_code=422, detail="width and height must be even numbers")
 
-    workdir = tempfile.mkdtemp(prefix="s2_resolution_")
-    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
-    try:
-        input_path = _save_upload(video, workdir)
-        output_path = str(Path(workdir) / "output.mp4")
-        change_resolution(input_path, output_path, width, height)
+    with _open_upload(video, "s2_resolution_", keep=True) as upload:
+        output_path = upload.get_path("output.mp4")
+        change_resolution(upload.input_path, output_path, width, height)
         out_w, out_h = get_resolution(output_path)  # real size (one may be computed)
-    except FFmpegError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-
-    stem = Path(video.filename or "video").stem
-    return FileResponse(
-        output_path,
-        media_type="video/mp4",
-        filename=f"{stem}_{out_w}x{out_h}.mp4",
-        background=cleanup,  # delete the temp folder after sending the file
-    )
+        return upload.send(output_path, f"_{out_w}x{out_h}.mp4")
 
 
 @app.post("/chroma", response_class=FileResponse)
@@ -382,23 +390,10 @@ def convert_chroma(
     ),
 ) -> FileResponse:
     """Return the uploaded video with another chroma subsampling (MP4, H.264)."""
-    workdir = tempfile.mkdtemp(prefix="s2_chroma_")
-    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
-    try:
-        input_path = _save_upload(video, workdir)
-        output_path = str(Path(workdir) / "output.mp4")
-        change_chroma(input_path, output_path, subsampling)
-    except FFmpegError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-
-    stem = Path(video.filename or "video").stem
-    return FileResponse(
-        output_path,
-        media_type="video/mp4",
-        filename=f"{stem}_{PIXEL_FORMATS[subsampling]}.mp4",
-        background=cleanup,  # delete the temp folder after sending the file
-    )
+    with _open_upload(video, "s2_chroma_", keep=True) as upload:
+        output_path = upload.get_path("output.mp4")
+        change_chroma(upload.input_path, output_path, subsampling)
+        return upload.send(output_path, f"_{PIXEL_FORMATS[subsampling]}.mp4")
 
 
 @app.post("/chroma/compare")
@@ -410,14 +405,8 @@ def compare_chroma(
     Sizes are given in bytes and MB (10^6 bytes), with the percentage
     difference relative to the uploaded file.
     """
-    workdir = tempfile.mkdtemp(prefix="s2_chroma_")
-    try:
-        input_path = _save_upload(video, workdir)
-        return compare_chroma_sizes(input_path, workdir)
-    except FFmpegError as exc:
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-    finally:  # only JSON is returned, so the files can be deleted right away
-        shutil.rmtree(workdir, ignore_errors=True)
+    with _open_upload(video, "s2_chroma_") as upload:
+        return compare_chroma_sizes(upload.input_path, upload.workdir)
 
 
 @app.post("/video-info")
@@ -429,13 +418,8 @@ def video_info(
     Fields: codec, profile, level, bitrate (video stream and whole file, bit/s),
     fps, pixel format, resolution and duration (s). Unknown values are null.
     """
-    workdir = tempfile.mkdtemp(prefix="s2_info_")
-    try:
-        return get_video_info(_save_upload(video, workdir))
-    except FFmpegError as exc:
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
+    with _open_upload(video, "s2_info_") as upload:
+        return get_video_info(upload.input_path)
 
 
 @app.post("/bbb-container", response_class=FileResponse)
@@ -451,23 +435,10 @@ def create_bbb_container(
     The audio is first exported to three files, which are then packaged with
     the video. Those files are temporary: only the MP4 is returned.
     """
-    workdir = tempfile.mkdtemp(prefix="s2_container_")
-    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
-    try:
-        input_path = _save_upload(video, workdir)
-        output_path = str(Path(workdir) / "output.mp4")
-        build_container(input_path, output_path, workdir, duration)
-    except FFmpegError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-
-    stem = Path(video.filename or "video").stem
-    return FileResponse(
-        output_path,
-        media_type="video/mp4",
-        filename=f"{stem}_container.mp4",
-        background=cleanup,  # delete the temp folder after sending the file
-    )
+    with _open_upload(video, "s2_container_", keep=True) as upload:
+        output_path = upload.get_path("output.mp4")
+        build_container(upload.input_path, output_path, upload.workdir, duration)
+        return upload.send(output_path, "_container.mp4")
 
 
 @app.post("/tracks")
@@ -475,13 +446,8 @@ def count_tracks(
     video: UploadFile = File(..., description="MP4 file to inspect"),
 ) -> dict[str, Any]:
     """Return how many tracks the uploaded MP4 has, with the type and codec of each."""
-    workdir = tempfile.mkdtemp(prefix="s2_tracks_")
-    try:
-        return get_tracks(_save_upload(video, workdir))
-    except FFmpegError as exc:
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-    finally:  # only JSON is returned, so the file can be deleted right away
-        shutil.rmtree(workdir, ignore_errors=True)
+    with _open_upload(video, "s2_tracks_") as upload:
+        return get_tracks(upload.input_path)
 
 
 @app.post("/motion-vectors", response_class=FileResponse)
@@ -493,23 +459,10 @@ def show_motion_vectors(
     The grid is a fixed 16x16 one: it does not show the smaller partitions.
     Other codecs return 400, because FFmpeg cannot export their motion vectors.
     """
-    workdir = tempfile.mkdtemp(prefix="s2_motion_")
-    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
-    try:
-        input_path = _save_upload(video, workdir)
-        output_path = str(Path(workdir) / "output.mp4")
-        draw_motion_vectors(input_path, output_path)
-    except FFmpegError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-
-    stem = Path(video.filename or "video").stem
-    return FileResponse(
-        output_path,
-        media_type="video/mp4",
-        filename=f"{stem}_motion_vectors.mp4",
-        background=cleanup,  # delete the temp folder after sending the file
-    )
+    with _open_upload(video, "s2_motion_", keep=True) as upload:
+        output_path = upload.get_path("output.mp4")
+        draw_motion_vectors(upload.input_path, output_path)
+        return upload.send(output_path, "_motion_vectors.mp4")
 
 
 @app.post("/histogram", response_class=FileResponse)
@@ -521,23 +474,10 @@ def show_histogram(
     The panel has three separate plots, from top to bottom: Y, U and V. The output
     has the height of the input and is wider by half of that height.
     """
-    workdir = tempfile.mkdtemp(prefix="s2_histogram_")
-    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
-    try:
-        input_path = _save_upload(video, workdir)
-        output_path = str(Path(workdir) / "output.mp4")
-        draw_histogram(input_path, output_path)
-    except FFmpegError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-
-    stem = Path(video.filename or "video").stem
-    return FileResponse(
-        output_path,
-        media_type="video/mp4",
-        filename=f"{stem}_histogram.mp4",
-        background=cleanup,  # delete the temp folder after sending the file
-    )
+    with _open_upload(video, "s2_histogram_", keep=True) as upload:
+        output_path = upload.get_path("output.mp4")
+        draw_histogram(upload.input_path, output_path)
+        return upload.send(output_path, "_histogram.mp4")
 
 
 @app.post("/gop")
@@ -549,13 +489,8 @@ def explore_gop(
     Frames are in display order. The statistics are the number of frames and the
     average size of each type, and the total size of the video frames.
     """
-    workdir = tempfile.mkdtemp(prefix="s2_gop_")
-    try:
-        return get_gop(_save_upload(video, workdir))
-    except FFmpegError as exc:
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-    finally:  # only JSON is returned, so the file can be deleted right away
-        shutil.rmtree(workdir, ignore_errors=True)
+    with _open_upload(video, "s2_gop_") as upload:
+        return get_gop(upload.input_path)
 
 
 @app.post("/thumbnail", response_class=FileResponse)
@@ -569,23 +504,7 @@ def create_thumbnail(
 
     A negative timestamp or one after the end of the video returns 422.
     """
-    workdir = tempfile.mkdtemp(prefix="s2_thumbnail_")
-    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
-    try:
-        input_path = _save_upload(video, workdir)
-        output_path = str(Path(workdir) / "output.jpg")
-        extract_thumbnail(input_path, output_path, timestamp)
-    except TimestampError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except FFmpegError as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
-
-    stem = Path(video.filename or "video").stem
-    return FileResponse(
-        output_path,
-        media_type="image/jpeg",
-        filename=f"{stem}_thumbnail.jpg",
-        background=cleanup,  # delete the temp folder after sending the file
-    )
+    with _open_upload(video, "s2_thumbnail_", keep=True) as upload:
+        output_path = upload.get_path("output.jpg")
+        extract_thumbnail(upload.input_path, output_path, timestamp)
+        return upload.send(output_path, "_thumbnail.jpg", "image/jpeg")

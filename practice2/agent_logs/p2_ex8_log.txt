@@ -1,0 +1,779 @@
+ ▐▛███▛█   Claude Code v2.1.354
+▝▜██████▀  Opus 5.6 with medium effort · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ /clear                                                                        
+
+! git checkout main && git pull && git checkout -b p2-ex8-refactor              
+  ⎿  Already on 'main'
+     Your branch is up to date with 'origin/main'.
+     Already up to date.
+     Switched to a new branch 'p2-ex8-refactor'
+
+● You're on the new branch p2-ex8-refactor, up to date with main. I haven't
+  changed anything yet.
+
+  What should the exercise 8 refactor cover? You can paste the exercise
+  statement or name the parts you want cleaned up. If you don't have a specific
+  target, I can first review practice2/app/ and practice2/services/ for
+  duplicated code, oversized functions and routes with logic that belongs in
+  services. I'd then give you a short list of proposed changes to choose from
+  before I edit anything.
+
+✻ Sautéed for 3s · done 11:15 PM
+
+❯ Exercise 8 of Practice 2 (Refactor with AI): Reduce, simplify, and improve    
+  the codebase inside practice2/app and practice2/services without changing any 
+  external API behavior or breaking any existing endpoints/tests. Follow these  
+  exact steps: 1. BEFORE Baseline Measurements: Ensure cloc, pytest-cov, and    
+  radon are installed (install them if missing). Run and save all baseline      
+  metrics into practice2/evidence/ex8_before.txt: Lines of code: cloc           
+  practice2/app practice2/services; Test coverage (run from inside practice2/): 
+  cd practice2 && pytest --cov=app --cov=services --cov-report=term-missing;    
+  Cyclomatic complexity and Maintainability Index: radon cc practice2/app       
+  practice2/services -s -a and radon mi practice2/app practice2/services. 2.    
+  Refactor Without Changing Behavior: Inspect practice2/app/ and                
+  practice2/services/ for code smells and duplication: consolidate repeated     
+  upload handling, temporary file cleanup, and video/extension validation logic 
+  across routes into shared helpers; unify repeated ffprobe invocation and      
+  stream/duration/bitrate parsing patterns in services/; break down and         
+  simplify the most complex or overly long functions (specifically targeting    
+  any function graded C or worse in radon cc), remove dead/unused code, and     
+  improve readability and modularity. Verify that every single route, response  
+  schema, status code (200, 400, 404, 422), and test continues to pass without  
+  regression. 3. AFTER Measurements and Evidence: Re-run the exact same         
+  measurements and save them into practice2/evidence/ex8_after.txt. Save the    
+  diff summary (git diff --stat main) into                                      
+  practice2/evidence/ex8_diff_stat.txt. Add a clear Before / After Metrics      
+  Comparison Table in practice2/PROMPTS.md (total lines of code, test count,    
+  test coverage %, average cyclomatic complexity, worst function grade, and     
+  maintainability index). Honesty rule: if any metric gets worse, report it     
+  honestly in the table and notes rather than hiding it. 4. Constraints: Follow 
+  PEP8 (flake8 clean), keep comments clear, add an "Exercise 8" section to      
+  practice2/PROMPTS.md with this prompt and an "Our review and fixes"           
+  placeholder, do not touch seminar2, practice1, or first_seminar, and do not   
+  commit yet.                                                                   
+
+  Ran 6 shell commands (ctrl+o to expand)
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran; grep -rnE
+      "import|monkeypatch|patch\(" practice2/tests practice2/scripts
+      --include=*.py | grep -E "services|app\.|main|mon…)
+  ⎿  practice2/tests/test_gop.py:14:from app.main import app
+     practice2/tests/test_gop.py:15:from services.ffmpeg import probe_json,
+      run_ffmpeg
+     … +389 lines (ctrl+o to expand)
+  ⎿  Updated practice2/evidence/ex8_before.txt +21
+       1  Exercise 8 - metrics BEFORE the refactor (commit 32b342c)
+       2 
+       3  $ cloc practice2/app practice2/services
+       4 +github.com/AlDanial/cloc v 1.98  T=0.08 s (293.8 files/s, 34244
+         +.9 lines/s)                                                    
+       5 +---------------------------------------------------------------
+         +----------------                                               
+       6 +Language                     files          blank        commen
+         +t           code                                               
+       7 +---------------------------------------------------------------
+         +----------------                                               
+       8 +Python                          18            333            40
+         +2           1300                                               
+       9 +JavaScript                       2             35             3
+         +5            231                                               
+      10 +HTML                             2             17             1
+         +0            164                                               
+      11 +CSS                              1             15              
+         +4            135                                               
+      12 +---------------------------------------------------------------
+         +----------------                                               
+      13 +SUM:                            23            400            45
+         +1           1830                                               
+      14 +---------------------------------------------------------------
+         +----------------                                               
+      15 +                                                               
+      16 +$ cd practice2 && pytest --cov=app --cov=services --cov-report=
+         +term-missing                                                   
+      17 +============================= test session starts =============
+         +=================                                              
+      18 +platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0   
+      19 +rootdir: /content/Video_SCAV_Aitana_Ferran/practice2           
+      20 +plugins: cov-7.1.0, langsmith-0.17.0, platformdirs-4.15.1, anyi
+         +o-4.16.0, typeguard-4.7.0                                      
+      21 +collected 254 items                                            
+      22 +                                                               
+      23 +tests/test_api.py .                                            
+         +          [  0%]                                               
+      24 +tests/test_benchmark.py                                        
+         \ No newline at end of file
+
+● The baseline is still running, so I won't edit any code until it finishes.
+  Meanwhile I'll read the remaining services and the tests that constrain the
+  refactor.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● I'm drafting the refactor in a scratch copy while the baseline runs, keeping a
+  second untouched copy to compare the API's behaviour before and after. 
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The services draft is lint-clean, and I'm moving on to the routes while
+  keeping the shared upload helper in main.py so the existing test's patches
+  still work. · summary
+
+● Bash(S=/tmp/claude-0/s/607858225411/scratchpad; cd $S/new/practice2
+      cat > $S/edit_main.py <<'EOF'…)
+  ⎿  app/main.py
+         F 357:0 resize_video - B (6)
+     services/probe.py
+     … +392 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /content/Video_SCAV_Aitana_Ferran
+  ⎿  Updated practice2/evidence/ex8_before.txt +33 -1
+      35  tests/test_motion.py ...........
+                    [ 76%]
+      36  tests/test_resolution.py .....................
+                    [ 84%]
+      37  tests/test_thumbnail.py ....................
+                    [ 92%]
+      38 -tests/test_tracks.py .                                         
+         \ No newline at end of file
+      38 +tests/test_tracks.py ..........                                
+         +          [ 96%]                                               
+      39 +tests/test_video_info.py .........                             
+         +          [100%]                                               
+      40 +                                                               
+      41 +================================ tests coverage ===============
+         +=================                                              
+      42 +_______________ coverage: platform linux, python 3.13.18-final-
+         +0 _______________                                              
+      43 +                                                               
+      44 +Name                     Stmts   Miss  Cover   Missing         
+      45 +------------------------------------------------------         
+      46 +app/__init__.py              0      0   100%                   
+      47 +app/main.py                277      2    99%   40-41           
+      48 +services/__init__.py         0      0   100%                   
+      49 +services/benchmark.py       32      0   100%                   
+      50 +services/chroma.py          28      1    96%   26              
+      51 +services/codecs.py          22      0   100%                   
+      52 +services/container.py       24      0   100%                   
+      53 +services/ffmpeg.py          53      2    96%   69-70           
+      54 +services/gop.py             16      1    94%   28              
+      55 +services/histogram.py       16      0   100%                   
+      56 +services/hls.py             68      1    99%   85              
+      57 +services/jobs.py            96      1    99%   174             
+      58 +services/ladder.py          46      0   100%                   
+      59 +services/motion.py          14      0   100%                   
+      60 +services/resolution.py      13      1    92%   14              
+      61 +services/thumbnail.py       20      2    90%   21, 45          
+      62 +services/tracks.py           8      0   100%                   
+      63 +services/transcode.py       54      0   100%                   
+      64 +services/video_info.py      31      2    94%   25, 32          
+      65 +services/vmaf.py            25      0   100%                   
+      66 +------------------------------------------------------         
+      67 +TOTAL                      843     13    98%                   
+      68 +======================= 254 passed in 138.11s (0:02:18) =======
+         +=================                                              
+      69 +                                                               
+      70 +$ radon cc practice2/app practice2/services -s -a              
+
+● The structure checks out with nothing left at grade C, so I'm now writing a
+  script to compare old and new behaviour across schema, status codes, headers,
+  bodies and temp folders. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Background command "Record the baseline metrics" completed (exit code 0)
+
+● The baseline is finished. I'll check it's valid, then apply the draft to the
+  real tree.
+
+● Bash(S=/tmp/claude-0/s/607858225411/scratchpad; cd
+      /content/Video_SCAV_Aitana_Ferran
+      grep -v "^    [FMC] " practice2/evidence/ex8_before.txt | head -120…)
+  ⎿  Exercise 8 - metrics BEFORE the refactor (commit 32b342c)
+
+     $ cloc practice2/app practice2/services
+     … +140 lines (ctrl+o to expand)
+  ⎿  Updated practice2/services/ffmpeg.py +29 -19
+       1  """Single entry point for running FFmpeg and ffprobe.
+       2 
+       3 -Every FFmpeg/ffprobe call in Seminar 2 goes through this module
+         -, so that                                                      
+       4 -switching later to the FFmpeg Docker container from Practice 1 
+         -only means                                                     
+       5 -changing the two wrappers below.                               
+       3 +Every FFmpeg/ffprobe call goes through this module, so the way 
+         +of running them can be changed                                 
+       4 +in one place. The questions about a file that several services 
+         +share are in ``probe.py``.                                     
+       5  """
+       6 
+       8 -from collections.abc import Callable                           
+       7 +from collections.abc import Callable, Iterable                 
+       8  import json
+       9  import subprocess
+      10  import tempfile
+     ...
+      45      return _run([binary, "-y", "-hide_banner", *args])
+      46 
+      47 
+      48 +def parse_component_names(listing: str) -> set[str]:           
+      49 +    """Return the names in the output of ``ffmpeg -encoders`` o
+         +r ``ffmpeg -filters``.                                         
+      50 +                                                               
+      51 +    FFmpeg has no JSON output for these lists. Each line is "<f
+         +lags> <name> <description>", so                                
+      52 +    the name is the second column. Compare whole names: "libvpx
+         +" is also part of "libvpx-vp9".                                
+      53 +    """                                                        
+      54 +    rows = (line.split() for line in listing.splitlines())     
+      55 +    return {row[1] for row in rows if len(row) > 1}            
+      56 +                                                               
+      57 +                                                               
+      58 +def _report_progress(                                          
+      59 +    lines: Iterable[str], duration: float | None, on_progress: 
+         +ProgressCallback                                               
+      60 +) -> None:                                                     
+      61 +    """Read the output of ``-progress`` until it ends, calling 
+         +``on_progress`` in each block."""                              
+      62 +    done = 0.0                                                 
+      63 +    for line in lines:                                         
+      64 +        key, _, value = line.strip().partition("=")            
+      65 +        if key != "out_time_us":                               
+      66 +            continue                                           
+      67 +        # The value is "N/A" until the first packet is written 
+      68 +        if duration and value.isdigit():                       
+      69 +            done = max(done, min(int(value) / 1_000_000 / durat
+         +ion, 1.0))                                                     
+      70 +        on_progress(done)                                      
+     … +36 lines (ctrl+o to expand)
+  ⎿  Updated practice2/services/histogram.py +2 -19
+      1  """Exercise: show the YUV histogram next to the video with FFmpe
+         g."""
+      2 
+      3 -from services.ffmpeg import FFmpegError, probe_json, run_ffmpeg 
+      3 +from services.ffmpeg import run_ffmpeg                          
+      4 +from services.probe import check_is_video                       
+      5 
+      6  # 8-bit YUV formats. The histogram is computed in one of these, 
+         so RGB, gray and
+      7  # 10-bit videos also give three plots (Y, U, V) with 256 levels.
+     ...
+      26  ])
+      27 
+      28 
+      28 -def check_is_video(path: str) -> None:                         
+      29 -    """Raise ``FFmpegError`` if the file is an image, a text or
+         - has no video track.                                           
+      30 -                                                               
+      31 -    FFmpeg can open images and .txt files as if they were video
+         -s.                                                             
+      32 -    """                                                        
+      33 -    info = probe_json(path)                                    
+      34 -    format_name = info["format"]["format_name"]                
+      35 -    if format_name in ("image2", "tty") or format_name.endswith
+         -("_pipe"):                                                     
+      36 -        raise FFmpegError(f"the file is not a video (format {fo
+         -rmat_name!r})")                                                
+      37 -    has_video = any(                                           
+      38 -        stream.get("codec_type") == "video"                    
+      39 -        and not stream.get("disposition", {}).get("attached_pic
+         -")  # cover image                                              
+      40 -        for stream in info["streams"]                          
+      41 -    )                                                          
+      42 -    if not has_video:                                          
+      43 -        raise FFmpegError("the file has no video track")       
+      44 -                                                               
+      45 -                                                               
+      29  def draw_histogram(input_path: str, output_path: str) -> None:
+      30      """Write an H.264 MP4 with the video and, on its right, its
+           YUV histogram.
+      31 
+  ⎿  Updated practice2/services/ladder.py +3 -3
+       5  from typing import Any
+       6 
+       7  from services.codecs import CODEC_CONFIGS
+       8 -from services.ffmpeg import ProgressCallback, StepCallback, pro
+         -be_json                                                        
+       9 -from services.histogram import check_is_video                  
+       8 +from services.ffmpeg import ProgressCallback, StepCallback     
+       9 +from services.probe import check_is_video, get_video_stream    
+      10  from services.resolution import get_resolution
+      11  from services.transcode import transcode
+      12 
+     ...
+      37      rotation before the filters, so with 90 or 270 degrees the
+          height is the stored width.
+      38      """
+      39      # V (not v) ignores audio cover images, the same as transco
+          de()
+      40 -    stream = probe_json(path, ["-select_streams", "V:0"])["stre
+         -ams"][0]                                                       
+      40 +    stream = get_video_stream(path, "V:0")                     
+      41      rotation = next(
+      42          (data["rotation"] for data in stream.get("side_data_lis
+          t", []) if "rotation" in data), 0
+      43      )
+  ⎿  Updated practice2/services/codecs.py +2 -6
+      3  from dataclasses import dataclass
+      4  from typing import Any
+      5 
+      6 -from services.ffmpeg import run_ffmpeg                          
+      6 +from services.ffmpeg import parse_component_names, run_ffmpeg   
+      7 
+      8 
+      9  @dataclass(frozen=True)
+     ...
+       91 
+       92  def get_available_encoders() -> set[str]:
+       93      """Return the names of all the encoders compiled in this F
+           Fmpeg build."""
+       94 -    # FFmpeg has no JSON output for this list. Each line is "<
+          -flags> <name> <description>",                                 
+       95 -    # so the name is the second column. The names are compared
+          - whole: searching the text for                                
+       96 -    # "libvpx" would also match "libvpx-vp9".                 
+       97 -    rows = (line.split() for line in run_ffmpeg(["-encoders"])
+          -.stdout.splitlines())                                         
+       98 -    return {row[1] for row in rows if len(row) > 1}           
+       94 +    return parse_component_names(run_ffmpeg(["-encoders"]).std
+          +out)                                                          
+       95 
+       96 
+       97  def get_codecs() -> list[dict[str, Any]]:
+  ⎿  Updated practice2/services/vmaf.py +2 -4
+       5  from pathlib import Path
+       6  import tempfile
+       7 
+       8 -from services.ffmpeg import FFmpegError, run_ffmpeg            
+       8 +from services.ffmpeg import FFmpegError, parse_component_names,
+         + run_ffmpeg                                                    
+       9  from services.resolution import build_scale_filter, get_resolut
+          ion
+      10 
+      11  # The system FFmpeg has no libvmaf, so this step uses another b
+          uild.
+     ...
+      23          listing = run_ffmpeg(["-filters"], binary=get_vmaf_bina
+          ry()).stdout
+      24      except (FFmpegError, OSError):  # OSError: e.g. the file is
+           not executable
+      25          return False
+      26 -    # Each line is "<flags> <name> <inputs->outputs> <descripti
+         -on>".                                                          
+      27 -    rows = (line.split() for line in listing.splitlines())     
+      28 -    return any(len(row) > 1 and row[1] == "libvmaf" for row in 
+         -rows)                                                          
+      26 +    return "libvmaf" in parse_component_names(listing)         
+      27 
+      28 
+      29  def measure_vmaf(distorted_path: str, reference_path: str) -> f
+          loat:
+  ⎿  … +11 files changed
+     practice2/services/chroma.py
+     practice2/services/resolution.py
+     practice2/services/motion.py
+     +8 more
+
+● The baseline is valid: 254 tests passed, 98% coverage. I'll update the docs
+  that name the moved helpers while the comparison finishes, and start the AFTER
+  run once the CPU is free.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/practice2
+      python - <<'EOF'…)
+  ⎿  diff --git a/practice2/AI_CONTEXT.md b/practice2/AI_CONTEXT.md
+     index 9cbd4d9..dacac6d 100644
+     --- a/practice2/AI_CONTEXT.md
+     … +59 lines (ctrl+o to expand)
+  ⎿  Updated practice2/AI_CONTEXT.md +4 -2
+      32  - HTTP routing and validation stay inside `app/`. Services rais
+          e exceptions, not HTTP errors.
+      33  - Reuse existing helpers instead of duplicating code. Look here
+           first:
+      34    - `services/ffmpeg.py`: `run_ffmpeg`, `run_ffprobe`, `probe_j
+          son`, `FFmpegError`
+      35 -  - `services/histogram.py`: `check_is_video` (rejects images, 
+         -text and audio-only files)                                     
+      35 +  - `services/probe.py`: `check_is_video` (rejects images, text
+         + and audio-only files),                                        
+      36 +    `get_video_stream`, `get_duration`                         
+      37    - `services/resolution.py`: `build_scale_filter`, `get_resolu
+          tion`
+      38    - `services/video_info.py`: `get_video_info`; `services/track
+          s.py`: `get_tracks`
+      38 -  - `app/main.py`: `_save_upload`                              
+      39 +  - `app/main.py`: `_open_upload` (saves the upload and deletes
+         + its temp folder), `_require_video`,                           
+      40 +    and the handlers that turn `FFmpegError` into a 400        
+      41  - Never commit video or audio files. The root `.gitignore` must
+           cover every media extension
+      42    we generate (including `.webm` and the HLS segments `.ts` / `
+          .m4s`).
+      43  - PEP8 (checked with flake8, max line length 99), type hints an
+          d a docstring on every function.
+  ⎿  Updated practice2/requirements.txt +2
+       4  python-multipart>=0.0.9
+       5  httpx>=0.27
+       6  pytest>=8.0
+       7 +pytest-cov>=5.0                                                
+       8  matplotlib>=3.8
+       9  flake8>=7.0
+      10 +radon>=6.0                                                     
+  ⎿  (timeout 10m)
+
+● Background command "Compare old and new API behaviour" completed (exit code 0)
+
+● Status codes, headers, OpenAPI and temp-folder output match across versions,
+  and 18 of the 20 differing bodies also differ when the old code is compared
+  with itself. I'm recording the exact FFmpeg commands and rerunning one of the
+  two remaining encodes on the old code to check whether thread timing explains
+  them. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The old and new code run the same 129 FFmpeg commands in order, and the only
+  ffprobe change is the extra sections on the /gop probe. I'm running the AFTER
+  suite now as two parallel halves with combined coverage. · summary
+
+● Bash(S=/tmp/claude-0/s/607858225411/scratchpad; cd
+      /content/Video_SCAV_Aitana_Ferran/practice2
+      C="python -m pytest -p no:cacheprovider --cov=app --cov=services --cov…)
+  ⎿  [1]-  Done                    COVERAGE_FILE=$S/cov.a $C $(ls tests/tes
+     t_*.py | awk 'NR%2==1') > $S/a.txt 2>&1
+     [2]+  Done                    COVERAGE_FILE=$S/cov.b $C $(ls tests/tes
+     … +158 lines (ctrl+o to expand)
+  ⎿  Created practice2/evidence/ex8_after.txt +256
+        1 +Exercise 8 - metrics AFTER the refactor (working tree on top o
+          +f 32b342c, not committed)                                     
+        2 +                                                              
+        3 +$ cloc practice2/app practice2/services                       
+        4 +github.com/AlDanial/cloc v 1.98  T=0.04 s (672.2 files/s, 7419
+          +9.5 lines/s)                                                  
+        5 +--------------------------------------------------------------
+          +-----------------                                             
+        6 +Language                     files          blank        comme
+          +nt           code                                             
+        7 +--------------------------------------------------------------
+          +-----------------                                             
+        8 +Python                          19            359            4
+          +22           1222                                             
+        9 +JavaScript                       2             35             
+          +35            231                                             
+       10 +HTML                             2             17             
+          +10            164                                             
+       11 +CSS                              1             15             
+          + 4            135                                             
+       12 +--------------------------------------------------------------
+          +-----------------                                             
+       13 +SUM:                            24            426            4
+          +71           1752                                             
+       14 +--------------------------------------------------------------
+          +-----------------                                             
+       15 +                                                              
+       16 +$ cd practice2 && pytest --cov=app --cov=services --cov-report
+          +=term-missing                                                 
+       17 +(same tests and options, run as two halves in parallel; the co
+          +verage of both is combined)                                   
+       18 +============================= test session starts ============
+          +==================                                            
+       19 +platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0  
+       20 +rootdir: /content/Video_SCAV_Aitana_Ferran/practice2          
+       21 +plugins: cov-7.1.0, langsmith-0.17.0, platformdirs-4.15.1, any
+          +io-4.16.0, typeguard-4.7.0                                    
+       22 +collected 122 items                                           
+       23 +                                                              
+       24 +tests/test_api.py .                                           
+          +           [  0%]                                             
+       25 +tests/test_chroma.py ...............                          
+          +           [ 13%]                                             
+       26 +tests/test_container.py ..............                        
+          +           [ 24%]                                             
+       27 +tests/test_gop.py ..........                                  
+          +           [ 32%]                                             
+       28 +tests/test_hls.py ................                            
+          +           [ 45%]                                             
+       29 +tests/test_jobs.py ..........................                 
+          +           [ 67%]                                             
+       30 +tests/test_motion.py ...........                              
+          +           [ 76%]                                             
+       31 +tests/test_thumbnail.py ....................                  
+          +           [ 92%]                                             
+       32 +tests/test_video_info.py .........                            
+          +           [100%]                                             
+       33 +                                                              
+       34 +======================== 122 passed in 96.94s (0:01:36) ======
+          +==================                                            
+       35 +============================= test session starts ============
+          +==================                                            
+       36 +platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0  
+       37 +rootdir: /content/Video_SCAV_Aitana_Ferran/practice2          
+       38 +plugins: cov-7.1.0, langsmith-0.17.0, platformdirs-4.15.1, any
+          +io-4.16.0, typeguard-4.7.0                                    
+       39 +collected 132 items                                           
+       40 +                                                              
+     … +216 lines (ctrl+o to expand)
+  ⎿  (timeout 6m 40s)
+
+● Everything passes, and exact coverage dipped slightly from 98.46% to 98.14%,
+  which I'll note in the table. Next I'm writing the PROMPTS section and the
+  diff stat, using a temporary git index so your staging area stays untouched. 
+  · summary
+
+● Bash(S=/tmp/claude-0/s/607858225411/scratchpad; cd
+      /content/Video_SCAV_Aitana_Ferran
+      cat >> practice2/PROMPTS.md <<'EOF'…)
+  ⎿  $ git diff --stat main
+     (new files included with "git add -N"; this file is not counted)
+      practice2/AI_CONTEXT.md           |   6 +-
+     … +67 lines (ctrl+o to expand)
+  ⎿  Updated practice2/PROMPTS.md +73
+      330  - Real calls with curl to the three actions: `evidence/ex7_job
+           s_list.txt`.
+      331  - Not done: the web GUI does not show the list (the issue does
+            not ask for it), and the jobs are still
+      332    lost when the server stops.
+      333 +                                                              
+      334 +## Exercise 8 - Refactor with AI                              
+      335 +                                                              
+      336 +**Prompt**                                                    
+      337 +> Exercise 8 of Practice 2 (Refactor with AI): Reduce, simplif
+          +y, and improve the codebase inside `practice2/app` and `practi
+          +ce2/services` without changing any external API behavior or br
+          +eaking any existing endpoints/tests. Follow these exact steps:
+      338 +>                                                             
+      339 +> 1. BEFORE Baseline Measurements: Ensure `cloc`, `pytest-cov`
+          +, and `radon` are installed (install them if missing). Run and
+          + save all baseline metrics into `practice2/evidence/ex8_before
+          +.txt`: Lines of code: `cloc practice2/app practice2/services`;
+          + Test coverage (run from inside `practice2/`): `cd practice2 &
+          +& pytest --cov=app --cov=services --cov-report=term-missing`; 
+          +Cyclomatic complexity and Maintainability Index: `radon cc pra
+          +ctice2/app practice2/services -s -a` and `radon mi practice2/a
+          +pp practice2/services`.                                       
+      340 +> 2. Refactor Without Changing Behavior: Inspect `practice2/ap
+          +p/` and `practice2/services/` for code smells and duplication:
+          + consolidate repeated upload handling, temporary file cleanup,
+          + and video/extension validation logic across routes into share
+          +d helpers; unify repeated `ffprobe` invocation and stream/dura
+          +tion/bitrate parsing patterns in `services/`; break down and s
+          +implify the most complex or overly long functions (specificall
+          +y targeting any function graded `C` or worse in `radon cc`), r
+          +emove dead/unused code, and improve readability and modularity
+          +. Verify that every single route, response schema, status code
+          + (200, 400, 404, 422), and test continues to pass without regr
+          +ession.                                                       
+      341 +> 3. AFTER Measurements and Evidence: Re-run the exact same me
+          +asurements and save them into `practice2/evidence/ex8_after.tx
+          +t`. Save the diff summary (`git diff --stat main`) into `pract
+          +ice2/evidence/ex8_diff_stat.txt`. Add a clear Before / After M
+          +etrics Comparison Table in `practice2/PROMPTS.md` (total lines
+          + of code, test count, test coverage %, average cyclomatic comp
+          +lexity, worst function grade, and maintainability index). Hone
+          +sty rule: if any metric gets worse, report it honestly in the 
+          +table and notes rather than hiding it.                        
+      342 +> 4. Constraints: Follow PEP8 (`flake8` clean), keep comments 
+          +clear, add an "Exercise 8" section to `practice2/PROMPTS.md` w
+          +ith this prompt and an "Our review and fixes" placeholder, do 
+          +not touch `seminar2`, `practice1`, or `first_seminar`, and do 
+          +not commit yet.                                               
+      343 +                                                              
+      344 +### Before / after metrics                                    
+      345 +                                                              
+      346 +| Metric | Before | After | Result |                          
+      347 +|---|---|---|---|                                             
+      348 +| Lines of code, total (cloc, with the HTML/CSS/JS) | 1830 | 1
+          +752 | better (-78, -4.3 %) |                                  
+      349 +| Lines of code, only Python | 1300 | 1222 | better (-78, -6.0
+          + %) |                                                         
+      350 +| Code lines + comments + blank lines, only Python | 2035 | 20
+          +03 | better (-32) |                                           
+      351 +| Python files | 18 | 19 | one more (`services/probe.py`) |   
+      352 +| Tests passed | 254 of 254 | 254 of 254 | same (no test was c
+          +hanged) |                                                     
+      353 +| Test coverage | 98 % (98.46 %) | 98 % (98.14 %) | **slightly
+          + worse** |                                                    
+      354 +| Statements without a test | 13 of 843 | 15 of 806 | **worse*
+          +* (+2) |                                                      
+      355 +| Average cyclomatic complexity | A (3.01) | A (2.43) | better
+          + |                                                            
+      356 +| Worst function | C (11), `get_gop` | B (8), `transcode` and 
+          +`process_video` | better |                                    
+      357 +| Functions with grade B or worse | 11 | 7 | better |         
+      358 +| Maintainability index, average of the files | A (79.33) | A 
+          +(80.66) | better |                                            
+      359 +| Maintainability index, worst file (`app/main.py`) | A (43.24
+          +) | A (52.08) | better |                                      
+      360 +                                                              
+      361 +**What got worse, and other notes**                           
+      362 +- Coverage: the 2 new lines without a test are in `services/th
+          +umbnail.py` (90 % -> 83 %). They are the                      
+      363 +  cases "the file has no duration" and "it has no fps". They w
+          +ere not tested before either, but they                        
+      364 +  were the hidden `else` of an `if`, which line coverage does 
+          +not count. Now each one is a `return`.                        
+      365 +- The maintainability index of 6 files is lower: `gop.py` (83.
+          +39 -> 80.94), `thumbnail.py` (84.22 ->                        
+      366 +  81.96), `ffmpeg.py` (72.84 -> 71.95), `hls.py` (63.13 -> 62.
+          +62), `transcode.py` (67.73 -> 67.27) and                      
+      367 +  `jobs.py` (55.26 -> 54.81). They have more and smaller funct
+          +ions, and radon penalises the extra lines.                    
+      368 +- Part of the better average complexity comes from having more
+          + functions (92 -> 111 blocks). The sum of                     
+      369 +  all the complexities only goes from 277 to 270: most of it w
+          +as moved, not removed.                                        
+     … +36 lines (ctrl+o to expand)
+  ⎿  Created practice2/evidence/ex8_diff_stat.txt +43
+       1 +$ git diff --stat main                                         
+       2 +(new files included with "git add -N"; this file is not counted
+         +)                                                              
+       3 + practice2/AI_CONTEXT.md           |   6 +-                    
+       4 + practice2/PROMPTS.md              |  73 +++++++               
+       5 + practice2/app/main.py             | 421 +++++++++++++++-------
+         +----------------                                               
+       6 + practice2/evidence/ex8_after.txt  | 256 ++++++++++++++++++++++
+         ++                                                              
+       7 + practice2/evidence/ex8_before.txt | 227 ++++++++++++++++++++  
+       8 + practice2/requirements.txt        |   2 +                     
+       9 + practice2/services/chroma.py      |   8 +-                    
+      10 + practice2/services/codecs.py      |   8 +-                    
+      11 + practice2/services/ffmpeg.py      |  48 +++--                 
+      12 + practice2/services/gop.py         |  39 ++--                  
+      13 + practice2/services/histogram.py   |  21 +-                    
+      14 + practice2/services/hls.py         |  31 +--                   
+      15 + practice2/services/jobs.py        |  54 ++---                 
+      16 + practice2/services/ladder.py      |   6 +-                    
+      17 + practice2/services/motion.py      |   8 +-                    
+      18 + practice2/services/probe.py       |  47 +++++                 
+      19 + practice2/services/resolution.py  |   6 +-                    
+      20 + practice2/services/thumbnail.py   |  33 +--                   
+      21 + practice2/services/transcode.py   |  27 +--                   
+      22 + practice2/services/video_info.py  |   5 +-                    
+      23 + practice2/services/vmaf.py        |   6 +-                    
+      24 + 21 files changed, 930 insertions(+), 402 deletions(-)         
+      25 +                                                               
+      26 +$ git diff --stat main -- practice2/app practice2/services     
+      27 + practice2/app/main.py            | 421 ++++++++++++++++-------
+         +----------------                                               
+      28 + practice2/services/chroma.py     |   8 +-                     
+      29 + practice2/services/codecs.py     |   8 +-                     
+      30 + practice2/services/ffmpeg.py     |  48 +++--                  
+      31 + practice2/services/gop.py        |  39 ++--                   
+      32 + practice2/services/histogram.py  |  21 +-                     
+      33 + practice2/services/hls.py        |  31 +--                    
+      34 + practice2/services/jobs.py       |  54 ++---                  
+      35 + practice2/services/ladder.py     |   6 +-                     
+      36 + practice2/services/motion.py     |   8 +-                     
+      37 + practice2/services/probe.py      |  47 +++++                  
+      38 + practice2/services/resolution.py |   6 +-                     
+      39 + practice2/services/thumbnail.py  |  33 +--                    
+      40 + practice2/services/transcode.py  |  27 +--                    
+     … +3 lines (ctrl+o to expand)
+
+● I'm correcting two errors in my write-up: the helper is used by 14 endpoints,
+  not 13, and /jobs was tested with fewer files than the rest. The line count
+  stays the same so the saved diff stat holds. · summary
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran
+      python - <<'EOF'…)
+  ⎿   practice2/PROMPTS.md | 73 +++++++++++++++++++++++++++++++++++++++++++
+     +++++++++
+      1 file changed, 73 insertions(+)
+     … +3 lines (ctrl+o to expand)
+  ⎿  Updated practice2/PROMPTS.md +4 -4
+      371 
+      372  **What the agent did**
+      373  - `app/main.py`: `_open_upload()` is a context manager that sa
+           ves the upload in a temp folder and
+      374 -  deletes it. It replaces the `mkdtemp` / `try` / `except` / `
+          -rmtree` block of the 13 endpoints that                        
+      374 +  deletes it. It replaces the `mkdtemp` / `try` / `except` / `
+          +rmtree` block of the 14 endpoints that                        
+      375    receive a video. `SavedUpload.send()` creates the file respo
+           nses and `_require_video()` the 400 of a
+      376    missing file.
+      377  - `FFmpegError` -> 400 and `TimestampError` -> 422 are now two
+            exception handlers of FastAPI.
+     ...
+      393  **How it was verified**
+      394  - The 254 tests, without changing any of them, and flake8 with
+           out problems.
+      395  - A temporary script (not in the repo) sent the same requests
+           to the old and to the new code, and
+      396 -  compared 242 responses and the OpenAPI schema: every endpoin
+          -t with 11 files (normal, rotated, odd                         
+      397 -  size, audio only, image, text, empty...), no file, and wrong
+          - options. The schema, status codes (200,                      
+      396 +  compared 242 responses and the OpenAPI schema: 11 files (nor
+          +mal, rotated, odd size, audio only,                           
+      397 +  image, text, empty...) in every endpoint, but only 3 in `/jo
+          +bs`; no file, and wrong options. The schema, status codes (200
+          +,                                                             
+      398    202, 400, 404, 422), headers, error messages and files left
+           in the temp folder are the same.
+      399 -- The content of 20 responses was different, all of them from 
+          -VP9 or from H.264 with a bitrate limit.                       
+      399 +- The content of 20 responses was different, all from VP8, VP9
+          + or H.264 with a bitrate limit.                               
+      400    These encoders do not always write the same bytes (18 of the
+            20 also changed between two runs of the
+      401    old code). Both versions run the same 129 FFmpeg commands, i
+           n the same order.
+      402  - One ffprobe command changed: `/gop` also asks for the format
+            and the streams, and ignores them.
+● The Exercise 8 refactor is done, and nothing is committed. All 254 tests pass
+  without editing any of them, and flake8 is clean.
+
+  ┌───────────────────────────┬──────────────┬──────────────────────────────┐
+  │          Metric           │    Before    │            After             │
+  ├───────────────────────────┼──────────────┼──────────────────────────────┤
+  │ Lines of code (cloc       │ 1830         │ 1752 (-78)                   │
+  │ total)                    │              │                              │
+  ├───────────────────────────┼──────────────┼──────────────────────────────┤
+  │ Lines of code (Python     │ 1300         │ 1222 (-6 %)                  │
+  │ only)                     │              │                              │
+  ├───────────────────────────┼──────────────┼──────────────────────────────┤
+  │ Tests passed              │ 254          │ 254                          │
+  ├───────────────────────────┼──────────────┼──────────────────────────────┤
+  │ Coverage                  │ 98.46 %      │ 98.14 % (slightly worse)     │
+  ├───────────────────────────┼──────────────┼──────────────────────────────┤
+  │ Average cyclomatic        │ 3.01 (A)     │ 2.43 (A)                     │
+  │ complexity                │              │                              │
+  ├───────────────────────────┼──────────────┼──────────────────────────────┤
+  │ Worst function            │ C (11),      │ B (8), transcode and         │
+  │                           │ get_gop      │ process_video                │
+  ├───────────────────────────┼──────────────┼──────────────────────────────┤
+  │ Average maintainability   │ 79.33 (A)    │ 80.66 (A)                    │
+  │ index                     │              │                              │
+  └───────────────────────────┴──────────────┴──────────────────────────────┘
+
+  Main changes
+  - Routes: in app/main.py, one shared helper now handles saving the upload and
+    deleting its temp folder for all 14 upload endpoints. FFmpeg errors become a
+    400 in one place. The file went from 591 to 510 lines.
+  - Services: a new services/probe.py holds the ffprobe checks that several
+    services repeated. The longest functions are split up.
+  - Other files: I updated AI_CONTEXT.md because some helpers moved, and added
+    pytest-cov and radon to requirements.txt.
+
+  Is the behaviour the same? I sent the same requests to the old and new code
+  and compared 242 responses. Status codes, headers, error messages and the
+  OpenAPI schema all match, and both versions run the same 129 FFmpeg commands.
+  Twenty response bodies differed, only because the encoders don't always
+  produce the same bytes.
+
+  Worth knowing for your review (all of this is in PROMPTS.md)
+  - Coverage: the drop is two untested lines in thumbnail.py, for videos with no
+    duration or no fps. Those cases weren't tested before either.
+  - Maintainability: six files score slightly lower, and the services have a few
+    more lines overall. The reduction comes from main.py.
+  - Server errors: temp folders are now also deleted after an unexpected 500
+    error; before, they were left behind.
+  - AFTER test run: I ran the tests as two parallel halves with their coverage
+    combined, not in a single run like the BEFORE. ex8_after.txt says so.
+
+  The before, after and diff stat files are in practice2/evidence/. You still
+  need to fill in "Our review and fixes" in PROMPTS.md and export the agent log.
+
+✻ Brewed for 13m 44s · done 11:29 PM
