@@ -247,7 +247,7 @@ Source: Apple, *HLS Authoring Specification for Apple Devices*, rule 1.25 (H.264
   deprecated.
 
 **Our review and fixes**
-_To be filled in by the team._
+The endpoint packages all 4 renditions into 5 exact 4-second segments each using -c copy (avoiding any re-encoding), passing 220 tests. Quality switching works properly (tested by the agent in headless Chrome): in manual mode, the active label updates within 4–5 seconds at the next segment boundary, while in Auto mode it drops down to 360p when bandwidth is throttled to 1.2 Mbit/s and recovers back to 1080p after 37 seconds. During review, we verified why the 1080p BANDWIDTH in master.m3u8 is 5676 kbit/s rather than 4500 kbit/s—the HLS specification requires the peak total bitrate including the audio stream—and noted that the agent shortened the hls.js buffer so Auto mode reacts quickly on short clips. As a limitation, we could not test playback directly through Colab's proxy during setup, which we will verify when recording the demo.
 
 **How it was verified**
 - Tests (`tests/test_hls.py`): master and variant playlists, segments checked with ffprobe, equal
@@ -288,7 +288,7 @@ _To be filled in by the team._
 - `starlette>=0.39` in `requirements.txt`: needed for the Range requests used to seek in a video.
 
 **Our review and fixes**
-_To be filled in by the team._
+We manually tested the web GUI through Colab's proxy by uploading bbb_5s.mp4 (1.07 MB) and selecting Convert -> VP9. The progress bar reached 100% smoothly and generated a 0.82 MB vp9.webm file at 1920x1080 that played back directly inside the page. On the technical side, the agent implemented a single-worker job queue with real-time FFmpeg progress parsing, passed 246 tests, and fixed a bug where an orphaned FFmpeg process could be left running after a job was stopped. As limitations, H.265 often cannot be played natively in browsers (so the UI provides a direct download fallback instead), and HLS streams generated from videos shorter than 4 seconds only produce a single segment.
 
 **How it was verified**
 - Tests (`tests/test_jobs.py`, 26): the three actions with the 4 codecs (outputs checked with
