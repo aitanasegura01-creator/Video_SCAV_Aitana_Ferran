@@ -42,6 +42,62 @@ is at `http://localhost:8000/docs`.
   curl -F video=@input.mp4 http://localhost:8000/ladder
   curl -F video=@input.mp4 -F as_zip=true http://localhost:8000/ladder -o ladder.zip
   ```
+- `POST /hls` – encodes the uploaded video with the ladder of `/ladder` and packages it as an HLS
+  stream, without a second encoding: one playlist per rendition with `.ts` segments of 4 s, and
+  `master.m3u8`. It returns a JSON with `master_url`, `player_url` and the data of each rendition.
+  The streams are kept in `hls_output/` (ignored by git): delete its content to free the space.
+- `GET /hls/<stream_id>/<file>` – static files of the streams (playlists and segments).
+- `GET /player?src=<master_url>` – web player (hls.js) with a quality selector and a label with the
+  rendition that is being played.
+
+  ```bash
+  curl -F video=@input.mp4 http://localhost:8000/hls
+  curl http://localhost:8000/hls/<stream_id>/master.m3u8
+  ```
+
+## HLS player in Google Colab
+
+The server runs in the Colab machine, so `localhost` does not work in our browser: Colab has to
+expose the port. Run this in **cells of the notebook** (`google.colab.output` does not work from
+the terminal). Use the real path of the repo and of the video.
+
+1. Start the server in the background:
+
+   ```python
+   import subprocess
+   server = subprocess.Popen(
+       ["python", "-m", "uvicorn", "app.main:app", "--port", "8000"],
+       cwd="/content/Video_SCAV_Aitana_Ferran/practice2",
+   )
+   ```
+2. Create the stream (the 20 s clip takes about a minute and a half):
+
+   ```python
+   import json
+   video = "/content/drive/MyDrive/S2_videos/bbb_20s.mp4"
+   response = !curl -s -F video=@{video} http://localhost:8000/hls
+   player_url = json.loads("".join(response))["player_url"]
+   ```
+3. Open the player:
+
+   ```python
+   from google.colab import output
+   output.serve_kernel_port_as_window(8000, path=player_url)  # link to a new tab
+   ```
+
+   Colab marks this function as deprecated, because some browsers block the cookies it needs. If
+   the tab does not load, show the player inside the notebook:
+
+   ```python
+   output.serve_kernel_port_as_iframe(8000, path=player_url, height=850)
+   ```
+4. Stop the server at the end with `server.terminate()`.
+
+To record the quality changes:
+- **Manual:** choose a rendition. The label changes when the next segment starts (up to about 5 s).
+- **Auto:** open the DevTools of the browser (F12), tab *Network*, tick *Disable cache* and choose
+  a slow profile (a custom one of 1200 kbit/s goes down to 360p). With *No throttling* it goes up
+  again, but not at once: with the 20 s clip it needs one or two loops.
 
 ## Experiments
 

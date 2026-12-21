@@ -1,0 +1,41 @@
+Exercise 5 - Check of the POST /hls stream (bbb_20s.mp4, 1920x1080, 30 fps)
+$ curl -F video=@bbb_20s.mp4 http://localhost:8015/hls   (response: ex5_hls.json, master: ex5_master.m3u8)
+Segment durations (s) of each variant, and ffprobe of its first segment through HTTP
+
+== 1080p.m3u8 ==
+4.000000,4.000000,4.000000,4.000000,4.000000,
+
+codec_name=aac
+codec_name=h264|width=1920|height=1080
+
+== 720p.m3u8 ==
+4.000000,4.000000,4.000000,4.000000,4.000000,
+
+codec_name=aac
+codec_name=h264|width=1280|height=720
+
+== 480p.m3u8 ==
+4.000000,4.000000,4.000000,4.000000,4.000000,
+
+codec_name=aac
+codec_name=h264|width=854|height=480
+
+== 360p.m3u8 ==
+4.000000,4.000000,4.000000,4.000000,4.000000,
+
+codec_name=aac
+codec_name=h264|width=640|height=360
+
+== HTTP headers ==
+master.m3u8: 200 application/vnd.apple.mpegurl
+1080p_000.ts: 200 video/mp2t
+== Whole stream decoded by FFmpeg (no errors = OK) ==
+OK
+
+== Player in a real browser (headless Chrome, hls.js 1.7.5, browser cache disabled) ==
+Manual: 360p, 1080p, 480p and 720p selected one after the other. The label and the decoded video
+size changed to each one in 4-5 s (at the next segment).
+Auto: with the network limited to 1.2 Mbit/s it went down to 360p, and without the limit it came
+back to 1080p after 37 s (second loop of the clip). Changes, with the position in the video:
+0.2 s: 720p, 4.1 s: 1080p, 12.1 s: 360p, 8.0 s: 480p, 12.1 s: 360p, 0.0 s: 720p, 8.0 s: 1080p
+Screenshot after the last change: ex5_player.png
