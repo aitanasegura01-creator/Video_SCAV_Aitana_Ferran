@@ -422,7 +422,7 @@ Same prompt for both. Claude Code ran in the repo (branch `ex10-claude`, merged)
 | Lines of code (service + route) | 45 + 34 = 79 | 50 + 26 = 76 |
 | Test lines | 132 (20 tests) | 74 (6 tests) |
 | Tests passing | 125/125 | 111/111 after the fix |
-| Time until working | ~3 min | ~1 min + ~4 min fixing |
+| Time until working | ≈3 min | ≈1 min + ≈4 min fixing |
 | Bug | none | assumed run_ffprobe returned text, not a CompletedProcess |
 
-**Verdict:** Overall, Claude Code wins this prompt battle: it produced working code on the first attempt with zero bugs, finished faster (~3 minutes vs ~5 minutes total), and generated 20 thorough tests compared to Gemini's 6. While both models wrote a similar amount of production code (79 vs 76 lines), Gemini's main failure (assuming `run_ffprobe` returned raw text instead of a `CompletedProcess` object) highlights the decisive advantage of full repository access over pasting partial context manually. With 20 tests covering far more edge cases, Claude Code delivered a much safer implementation, making a repository-aware CLI agent the clear choice for this type of multi-file backend development.
+**Verdict:** Overall, Claude Code wins this prompt battle: it produced working code on the first attempt with zero bugs, finished faster (≈3 minutes vs ≈5 minutes total), and generated 20 thorough tests compared to Gemini's 6. While both models wrote a similar amount of production code (79 vs 76 lines), Gemini's main failure (assuming `run_ffprobe` returned raw text instead of a `CompletedProcess` object) highlights the decisive advantage of full repository access over pasting partial context manually. With 20 tests covering far more edge cases, Claude Code delivered a much safer implementation, making a repository-aware CLI agent the clear choice for this type of multi-file backend development.
