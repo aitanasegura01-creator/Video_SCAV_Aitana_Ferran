@@ -145,3 +145,73 @@ All four codecs work properly and pass 163 tests, producing the following result
 
 > **TODO (team):** write this analysis by hand, **without AI** (course rule), using the results in
 > `evidence/ex3_codec_wars.md`.
+
+## Exercise 4 - Encoding ladder (POST /ladder)
+
+**Prompt**
+> /new-endpoint Implement `POST /ladder` in `practice2/`: an endpoint that receives an uploaded video file and generates an adaptive bitrate (ABR) encoding ladder in H.264 with up to 4 renditions: 1080p @ 4500 kbit/s, 720p @ 2500 kbit/s, 480p @ 1000 kbit/s and 360p @ 600 kbit/s (ready to be packaged into HLS in Exercise 5).
+>
+> 1. **Configuration & codec setup:** the ladder as a single constant in `services/`; `h264` (`libx264` + `aac`, `.mp4`, yuv420p) in `services/codecs.py`; `maxrate` ≈ 1.07 × bitrate and `bufsize` = 2 × bitrate; fixed GOP of 4 seconds without scene-cut keyframes, aligned in all the renditions.
+> 2. **Reuse `transcode()`:** call it for each rendition, without duplicating FFmpeg commands.
+> 3. **Never upscale:** skip the rungs taller than the input. If the input is smaller than all of them, one rendition at the source resolution.
+> 4. **Response & errors:** JSON with the renditions (name, size, target bitrate, file size and path) or a `.zip` with a form flag; 400 if the file is missing, empty or not a valid video.
+> 5. **Tests & evidence:** 1 s clips (full ladder, no upscaling, `maxrate`/`bufsize`, aligned keyframes, 400); JSON summary of `bbb_20s.mp4` in `evidence/ex4_ladder.json`.
+> 6. **Constraints:** PEP8, comments, do not touch the other folders, do not commit.
+
+(Shortened; the full prompt is in the agent log.)
+
+**What the agent did**
+- Created `services/ladder.py` (`ENCODING_LADDER`, choice of the rungs and one `transcode()` call
+  per rendition) and the `POST /ladder` route.
+- Added `h264` to `CODEC_CONFIGS`, and `TARGET_CODECS` with the four codecs of the practice, so
+  `GET /codecs`, `/convert` and the exercise 3 benchmark do not change.
+- Added the optional `keyframe_interval` (seconds) argument to `transcode()`. It uses
+  `-force_key_frames` with a time and not `-g` with a number of frames, so it works with any
+  frame rate. `-sc_threshold 0` disables the scene-cut keyframes.
+- The height compared with the ladder is the displayed one: the videos of a phone can be stored
+  rotated, and with the stored height they could be upscaled.
+- Input smaller than 360p: one rendition with the source size (e.g. `240p`) at 600 kbit/s, the
+  bitrate of the lowest rung.
+- With the JSON response the renditions stay in the temp folder, because otherwise the paths
+  would not exist. This is an exception to the rule in `AI_CONTEXT.md`. The uploaded video is
+  deleted, and with the ZIP or an error everything is.
+- Changed two tests of `test_convert.py` that assumed that `h264` was not configured: the unknown
+  codec is now `mpeg2`, and the `/convert` codecs are compared with `TARGET_CODECS`.
+
+**Our review and fixes**
+- _To be filled in by the team._
+
+**How it was verified**
+- Tests: size, codec and audio of every rendition checked with ffprobe, no upscaling (480p, tiny
+  and rotated inputs), rate options in the commands, keyframes at the same times with a scene cut
+  in the middle of a GOP, ZIP, and the 400/422 cases.
+- Full suite (204 tests passed) and flake8 without problems.
+- Real call with the 20 s clip: response in `evidence/ex4_ladder.json`; real bitrates, keyframes
+  (0, 4, 8, 12 and 16 s in the 4 files) and an HLS packaging check with `-c copy` in
+  `evidence/ex4_ladder_ffprobe.txt`.
+
+### Ladder justification
+
+**Resolutions.** 1080p, 720p, 480p and 360p are common 16:9 sizes, from full HD screens to phones
+on a slow connection, and they match our 16:9 source without black bars (480p is 854x480, rounded
+to an even width). Four rungs are enough for a 20 s clip: with 4 s segments there are only 5
+points where the player can choose a rung, and each extra rung costs encoding time and storage.
+
+**Bitrates.** Bits per pixel = bitrate / (width x height x 30 fps):
+
+| Rung | Bitrate (kbit/s) | Step to the next rung | Bits per pixel | Apple, H.264 (kbit/s) |
+|---|---:|---:|---:|---:|
+| 1080p | 4500 | 1.8x | 0.072 | 6000 - 7800 |
+| 720p | 2500 | 2.5x | 0.090 | 3000 - 4500 |
+| 480p | 1000 | 1.67x | 0.081 | 730 - 1100 (432p, there is no 480p) |
+| 360p | 600 | - | 0.087 | 365 |
+
+- The steps are about 2x on average (1.8x, 2.5x and 1.67x): different enough to be worth changing,
+  without a big jump in quality. The largest one is between 720p and 480p.
+- The bits per pixel are similar in all the rungs (0.07 - 0.09), so none is starved. 1080p has the
+  lowest value because larger frames usually need fewer bits per pixel for the same quality.
+- The values are in the same range as Apple's, but not equal: ours are lower at 1080p and 720p, and
+  higher at 360p. Apple describes its table as initial targets to adjust to each content.
+
+Source: Apple, *HLS Authoring Specification for Apple Devices*, rule 1.25 (H.264 table),
+<https://developer.apple.com/documentation/http-live-streaming/hls-authoring-specification-for-apple-devices>

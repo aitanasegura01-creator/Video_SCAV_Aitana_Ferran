@@ -2,6 +2,7 @@
 
 import shutil
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import Any, Literal
 
@@ -15,6 +16,7 @@ from services.container import build_container
 from services.ffmpeg import FFmpegError
 from services.gop import get_gop
 from services.histogram import draw_histogram
+from services.ladder import build_ladder
 from services.motion import draw_motion_vectors
 from services.resolution import change_resolution, get_resolution
 from services.thumbnail import TimestampError, extract_thumbnail
@@ -104,6 +106,52 @@ def convert_video(
         media_type=config.media_type,
         filename=f"{Path(video.filename).stem}_{codec}{config.extension}",
         background=cleanup,  # delete the temp folder after sending the file
+    )
+
+
+@app.post("/ladder", response_model=None)  # the response can be JSON or a file
+def create_ladder(
+    # Optional only for FastAPI: a missing file must give 400, not its automatic 422.
+    video: UploadFile | None = File(None, description="Video to encode (required)"),
+    as_zip: bool = Form(
+        False, description="Return a ZIP with the renditions instead of the JSON"
+    ),
+) -> dict[str, Any] | FileResponse:
+    """Encode the video as an H.264 ladder: up to 1080p, 720p, 480p and 360p (MP4, AAC).
+
+    The rungs taller than the video are skipped. If it is smaller than all of them, there is
+    a single rendition with the size of the video and the bitrate of the lowest rung.
+
+    By default it returns a JSON with the name, size, bitrate and path of each rendition. The
+    files stay in the temp folder of the server, because their paths would be useless
+    otherwise. With ``as_zip`` they are returned in a ZIP and deleted from the server.
+    """
+    if video is None or not video.filename:
+        raise HTTPException(status_code=400, detail="no video file was uploaded")
+
+    workdir = tempfile.mkdtemp(prefix="p2_ladder_")
+    try:
+        input_path = _save_upload(video, workdir)
+        renditions = build_ladder(input_path, workdir)
+    except FFmpegError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+
+    if not as_zip:
+        Path(input_path).unlink()  # only the renditions are kept
+        return {"renditions": renditions}
+
+    # Without compression (the default of zipfile): the videos are already compressed.
+    zip_path = str(Path(workdir) / "ladder.zip")
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        for rendition in renditions:
+            archive.write(rendition["path"], Path(rendition["path"]).name)
+    return FileResponse(
+        zip_path,
+        media_type="application/zip",
+        filename=f"{Path(video.filename).stem}_ladder.zip",
+        # delete the temp folder after sending the file
+        background=BackgroundTask(shutil.rmtree, workdir, ignore_errors=True),
     )
 
 

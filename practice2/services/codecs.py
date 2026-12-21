@@ -1,4 +1,4 @@
-"""Target codecs of Practice 2 and the FFmpeg configuration used for each one."""
+"""Codecs of Practice 2 and the FFmpeg configuration used for each one."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -22,6 +22,9 @@ class CodecConfig:
     # Whether FFmpeg's "-pass" option works with this encoder. libx265 needs its own options
     # and libsvtav1 does not support it in FFmpeg 6.1.
     two_pass: bool = False
+    # Options that disable the keyframes chosen by the encoder, so that only the requested ones
+    # are written. ``None`` if a fixed GOP is not configured for this codec.
+    fixed_gop_args: tuple[str, ...] | None = None
 
 
 # Codec name used by the API -> its configuration.
@@ -68,7 +71,22 @@ CODEC_CONFIGS: dict[str, CodecConfig] = {
         extension=".mp4",
         media_type="video/mp4",
     ),
+    # Not a target codec of the converter: it is only used by the encoding ladder.
+    "h264": CodecConfig(
+        encoder="libx264",
+        encoder_args=("-preset", "veryfast"),
+        quality_args=("-crf", "23"),
+        audio_encoder="aac",
+        extension=".mp4",
+        media_type="video/mp4",
+        # No keyframes at scene cuts, and a maximum GOP (-g) too long to be ever reached: by
+        # default x264 adds a keyframe every 250 frames, less than 4 s in a 100 fps video.
+        fixed_gop_args=("-sc_threshold", "0", "-g", "1000000"),
+    ),
 }
+
+# The codecs that the converter offers and that exercise 3 compares.
+TARGET_CODECS = ("vp8", "vp9", "h265", "av1")
 
 
 def get_available_encoders() -> set[str]:
@@ -86,7 +104,8 @@ def get_codecs() -> list[dict[str, Any]]:
     ``available`` means that the encoder is compiled in the FFmpeg build.
     """
     available = get_available_encoders()
+    encoders = {codec: CODEC_CONFIGS[codec].encoder for codec in TARGET_CODECS}
     return [
-        {"codec": codec, "encoder": config.encoder, "available": config.encoder in available}
-        for codec, config in CODEC_CONFIGS.items()
+        {"codec": codec, "encoder": encoder, "available": encoder in available}
+        for codec, encoder in encoders.items()
     ]

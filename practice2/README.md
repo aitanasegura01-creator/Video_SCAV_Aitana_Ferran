@@ -31,6 +31,17 @@ is at `http://localhost:8000/docs`.
   curl -F video=@input.mp4 -F codec=av1 -F bitrate=1000 -F height=720 \
     http://localhost:8000/convert -o output.mp4
   ```
+- `POST /ladder` – encodes the uploaded video as an H.264 ABR ladder (MP4, AAC): 1080p at 4500,
+  720p at 2500, 480p at 1000 and 360p at 600 kbit/s, with aligned keyframes every 4 s. It never
+  upscales: the rungs taller than the video are skipped, and a video smaller than all of them
+  gives one rendition with its own size at 600 kbit/s. The ladder is `ENCODING_LADDER` in
+  `services/ladder.py`. It returns a JSON with the `path` of each file, which stays in the temp
+  folder of the server, or a ZIP with `as_zip=true` (nothing is kept in the server).
+
+  ```bash
+  curl -F video=@input.mp4 http://localhost:8000/ladder
+  curl -F video=@input.mp4 -F as_zip=true http://localhost:8000/ladder -o ladder.zip
+  ```
 
 ## Experiments
 

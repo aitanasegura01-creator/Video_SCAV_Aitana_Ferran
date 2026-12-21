@@ -1,0 +1,30 @@
+Exercise 4 - Check of the POST /ladder renditions (bbb_20s.mp4, 1920x1080, 30 fps)
+$ curl -F video=@bbb_20s.mp4 http://localhost:8014/ladder   (response: ex4_ladder.json)
+For each file: ffprobe streams, and the times (s) of all the keyframes
+
+== 1080p.mp4 ==
+codec_name=h264|profile=High|width=1920|height=1080|pix_fmt=yuv420p|bit_rate=4572194
+codec_name=aac|profile=LC|channels=2|bit_rate=129016
+keyframes: [0.0, 4.0, 8.0, 12.0, 16.0]
+
+== 720p.mp4 ==
+codec_name=h264|profile=High|width=1280|height=720|pix_fmt=yuv420p|bit_rate=2542778
+codec_name=aac|profile=LC|channels=2|bit_rate=129016
+keyframes: [0.0, 4.0, 8.0, 12.0, 16.0]
+
+== 480p.mp4 ==
+codec_name=h264|profile=High|width=854|height=480|pix_fmt=yuv420p|bit_rate=1003662
+codec_name=aac|profile=LC|channels=2|bit_rate=129016
+keyframes: [0.0, 4.0, 8.0, 12.0, 16.0]
+
+== 360p.mp4 ==
+codec_name=h264|profile=High|width=640|height=360|pix_fmt=yuv420p|bit_rate=596238
+codec_name=aac|profile=LC|channels=2|bit_rate=129016
+keyframes: [0.0, 4.0, 8.0, 12.0, 16.0]
+
+== HLS check: segment durations (s) with -c copy ==
+$ ffmpeg -i <name>.mp4 -c copy -f hls -hls_time 4 -hls_playlist_type vod <name>.m3u8
+1080p: 4.000000,4.000000,4.000000,4.000000,4.000000,
+720p: 4.000000,4.000000,4.000000,4.000000,4.000000,
+480p: 4.000000,4.000000,4.000000,4.000000,4.000000,
+360p: 4.000000,4.000000,4.000000,4.000000,4.000000,
