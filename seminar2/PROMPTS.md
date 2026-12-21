@@ -6,7 +6,7 @@
 - Claude (chat, claude.ai) as a step-by-step guide: it helped set up Colab + GitHub and drafted `AI_CONTEXT.md` and `EX1_COMPARISON.md` (we reviewed them).
 - Claude Code (Opus 5.5) as the coding agent, in the Colab terminal.
 
-**Prompt given to the agent** (identical in both runs, suggested by the Claude chat; kept short and vague on purpose to test the effect of the context file)
+**Prompt given to the agent** (identical in both runs)
 > Add an endpoint to the seminar2 API that changes the resolution of a video using FFmpeg. Add tests for it.
 
 **Method**
