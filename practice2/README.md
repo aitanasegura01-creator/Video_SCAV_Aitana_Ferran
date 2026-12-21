@@ -60,9 +60,11 @@ is at `http://localhost:8000/docs`.
 - `POST /jobs` – the work of `/convert`, `/ladder` or `/hls` in the background: `action` is `convert`
   (with `codec`), `ladder` or `hls`. It answers at once (HTTP 202) with a `job_id`. The jobs run one
   at a time, in order.
+- `GET /jobs` – list of all the jobs, newest first (`[]` if there are none), with the fields of
+  `GET /jobs/<job_id>`. Optional: `status`, to get only the jobs with that status.
 - `GET /jobs/<job_id>` – `status` (`queued`, `running`, `completed`, `failed`), `progress` (0-100,
-  measured with FFmpeg's `-progress`), `current_step`, `result` (URLs and data of the files) and
-  `error`. The jobs are kept in memory, so they are lost when the server stops.
+  measured with FFmpeg's `-progress`), `current_step`, `result` (URLs and data of the files),
+  `error` and `created_at` (UTC). The jobs are kept in memory, so they are lost when the server stops.
 - `GET /outputs/<job_id>/<file>` – static files of the convert and ladder jobs. They are kept in
   `jobs_output/` (ignored by git): delete its content to free the space. The HLS ones are in `/hls/`.
 
@@ -70,6 +72,8 @@ is at `http://localhost:8000/docs`.
   curl -F video=@input.mp4 -F action=convert -F codec=av1 http://localhost:8000/jobs
   curl -F video=@input.mp4 -F action=ladder http://localhost:8000/jobs
   curl http://localhost:8000/jobs/<job_id>
+  curl http://localhost:8000/jobs
+  curl "http://localhost:8000/jobs?status=completed"
   ```
 
 ## Web GUI in Google Colab

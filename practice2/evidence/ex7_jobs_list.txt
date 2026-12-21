@@ -1,0 +1,181 @@
+Exercise 7 - Real calls to GET /jobs
+clip.mp4: synthetic 4 s clip (testsrc + sine, 1280x720).
+The server ran on port 8017, because 8000 was in use; the commands show the default port.
+
+$ curl "http://localhost:8000/jobs"
+[]
+HTTP 200
+
+$ curl -F video=@clip.mp4 -F action=convert -F codec=vp9 http://localhost:8000/jobs
+{"job_id":"a6baeb46d9464094ac3f5faa690defdf","action":"convert","status":"queued","progress":0.0,"current_step":"Waiting in the queue","result":null,"error":null,"created_at":"2026-12-21T22:57:20.160+00:00"}
+
+$ curl -F video=@clip.mp4 -F action=ladder http://localhost:8000/jobs
+{"job_id":"331fff8b0105462da29279dd5ac241e8","action":"ladder","status":"queued","progress":0.0,"current_step":"Waiting in the queue","result":null,"error":null,"created_at":"2026-12-21T22:57:20.399+00:00"}
+
+$ curl -F video=@clip.mp4 -F action=hls http://localhost:8000/jobs
+{"job_id":"9ba7a064011c4d489b007c56674f3ee2","action":"hls","status":"queued","progress":0.0,"current_step":"Waiting in the queue","result":null,"error":null,"created_at":"2026-12-21T22:57:20.629+00:00"}
+
+--- While the first job is running ---
+$ curl "http://localhost:8000/jobs"   (formatted)
+[
+    {
+        "job_id": "9ba7a064011c4d489b007c56674f3ee2",
+        "action": "hls",
+        "status": "queued",
+        "progress": 0.0,
+        "current_step": "Waiting in the queue",
+        "result": null,
+        "error": null,
+        "created_at": "2026-12-21T22:57:20.629+00:00"
+    },
+    {
+        "job_id": "331fff8b0105462da29279dd5ac241e8",
+        "action": "ladder",
+        "status": "queued",
+        "progress": 0.0,
+        "current_step": "Waiting in the queue",
+        "result": null,
+        "error": null,
+        "created_at": "2026-12-21T22:57:20.399+00:00"
+    },
+    {
+        "job_id": "a6baeb46d9464094ac3f5faa690defdf",
+        "action": "convert",
+        "status": "running",
+        "progress": 46.3,
+        "current_step": "Encoding VP9",
+        "result": null,
+        "error": null,
+        "created_at": "2026-12-21T22:57:20.160+00:00"
+    }
+]
+
+--- When all the jobs have finished ---
+$ curl "http://localhost:8000/jobs?status=completed"   (formatted)
+[
+    {
+        "job_id": "9ba7a064011c4d489b007c56674f3ee2",
+        "action": "hls",
+        "status": "completed",
+        "progress": 100.0,
+        "current_step": "Completed",
+        "result": {
+            "stream_id": "9ba7a064011c4d489b007c56674f3ee2",
+            "master_url": "/hls/9ba7a064011c4d489b007c56674f3ee2/master.m3u8",
+            "player_url": "/player?src=/hls/9ba7a064011c4d489b007c56674f3ee2/master.m3u8",
+            "renditions": [
+                {
+                    "name": "720p",
+                    "width": 1280,
+                    "height": 720,
+                    "target_bitrate_kbps": 2500,
+                    "bandwidth": 929096,
+                    "average_bandwidth": 929096,
+                    "codecs": "avc1.64001F,mp4a.40.2",
+                    "segments": 1,
+                    "playlist": "720p.m3u8",
+                    "playlist_url": "/hls/9ba7a064011c4d489b007c56674f3ee2/720p.m3u8"
+                },
+                {
+                    "name": "480p",
+                    "width": 854,
+                    "height": 480,
+                    "target_bitrate_kbps": 1000,
+                    "bandwidth": 785088,
+                    "average_bandwidth": 785088,
+                    "codecs": "avc1.64001E,mp4a.40.2",
+                    "segments": 1,
+                    "playlist": "480p.m3u8",
+                    "playlist_url": "/hls/9ba7a064011c4d489b007c56674f3ee2/480p.m3u8"
+                },
+                {
+                    "name": "360p",
+                    "width": 640,
+                    "height": 360,
+                    "target_bitrate_kbps": 600,
+                    "bandwidth": 543696,
+                    "average_bandwidth": 543696,
+                    "codecs": "avc1.64001E,mp4a.40.2",
+                    "segments": 1,
+                    "playlist": "360p.m3u8",
+                    "playlist_url": "/hls/9ba7a064011c4d489b007c56674f3ee2/360p.m3u8"
+                }
+            ]
+        },
+        "error": null,
+        "created_at": "2026-12-21T22:57:20.629+00:00"
+    },
+    {
+        "job_id": "331fff8b0105462da29279dd5ac241e8",
+        "action": "ladder",
+        "status": "completed",
+        "progress": 100.0,
+        "current_step": "Completed",
+        "result": {
+            "renditions": [
+                {
+                    "name": "720p",
+                    "width": 1280,
+                    "height": 720,
+                    "target_bitrate_kbps": 2500,
+                    "maxrate_kbps": 2675,
+                    "size_bytes": 443635,
+                    "file": "720p.mp4",
+                    "url": "/outputs/331fff8b0105462da29279dd5ac241e8/720p.mp4"
+                },
+                {
+                    "name": "480p",
+                    "width": 854,
+                    "height": 480,
+                    "target_bitrate_kbps": 1000,
+                    "maxrate_kbps": 1070,
+                    "size_bytes": 372309,
+                    "file": "480p.mp4",
+                    "url": "/outputs/331fff8b0105462da29279dd5ac241e8/480p.mp4"
+                },
+                {
+                    "name": "360p",
+                    "width": 640,
+                    "height": 360,
+                    "target_bitrate_kbps": 600,
+                    "maxrate_kbps": 642,
+                    "size_bytes": 253612,
+                    "file": "360p.mp4",
+                    "url": "/outputs/331fff8b0105462da29279dd5ac241e8/360p.mp4"
+                }
+            ]
+        },
+        "error": null,
+        "created_at": "2026-12-21T22:57:20.399+00:00"
+    },
+    {
+        "job_id": "a6baeb46d9464094ac3f5faa690defdf",
+        "action": "convert",
+        "status": "completed",
+        "progress": 100.0,
+        "current_step": "Completed",
+        "result": {
+            "renditions": [
+                {
+                    "name": "vp9",
+                    "width": 1280,
+                    "height": 720,
+                    "size_bytes": 111576,
+                    "file": "vp9.webm",
+                    "url": "/outputs/a6baeb46d9464094ac3f5faa690defdf/vp9.webm"
+                }
+            ]
+        },
+        "error": null,
+        "created_at": "2026-12-21T22:57:20.160+00:00"
+    }
+]
+
+$ curl "http://localhost:8000/jobs?status=failed"
+[]
+HTTP 200
+
+$ curl "http://localhost:8000/jobs?status=done"
+{"detail":[{"type":"literal_error","loc":["query","status"],"msg":"Input should be 'queued', 'running', 'completed' or 'failed'","input":"done","ctx":{"expected":"'queued', 'running', 'completed' or 'failed'"}}]}
+HTTP 422
+
