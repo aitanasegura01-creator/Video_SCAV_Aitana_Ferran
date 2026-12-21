@@ -330,3 +330,76 @@ We created issue #9, the agent implemented the feature on a separate branch, and
 - Real calls with curl to the three actions: `evidence/ex7_jobs_list.txt`.
 - Not done: the web GUI does not show the list (the issue does not ask for it), and the jobs are still
   lost when the server stops.
+
+## Exercise 8 - Refactor with AI
+
+**Prompt**
+> Exercise 8 of Practice 2 (Refactor with AI): Reduce, simplify, and improve the codebase inside `practice2/app` and `practice2/services` without changing any external API behavior or breaking any existing endpoints/tests. Follow these exact steps:
+>
+> 1. BEFORE Baseline Measurements: Ensure `cloc`, `pytest-cov`, and `radon` are installed (install them if missing). Run and save all baseline metrics into `practice2/evidence/ex8_before.txt`: Lines of code: `cloc practice2/app practice2/services`; Test coverage (run from inside `practice2/`): `cd practice2 && pytest --cov=app --cov=services --cov-report=term-missing`; Cyclomatic complexity and Maintainability Index: `radon cc practice2/app practice2/services -s -a` and `radon mi practice2/app practice2/services`.
+> 2. Refactor Without Changing Behavior: Inspect `practice2/app/` and `practice2/services/` for code smells and duplication: consolidate repeated upload handling, temporary file cleanup, and video/extension validation logic across routes into shared helpers; unify repeated `ffprobe` invocation and stream/duration/bitrate parsing patterns in `services/`; break down and simplify the most complex or overly long functions (specifically targeting any function graded `C` or worse in `radon cc`), remove dead/unused code, and improve readability and modularity. Verify that every single route, response schema, status code (200, 400, 404, 422), and test continues to pass without regression.
+> 3. AFTER Measurements and Evidence: Re-run the exact same measurements and save them into `practice2/evidence/ex8_after.txt`. Save the diff summary (`git diff --stat main`) into `practice2/evidence/ex8_diff_stat.txt`. Add a clear Before / After Metrics Comparison Table in `practice2/PROMPTS.md` (total lines of code, test count, test coverage %, average cyclomatic complexity, worst function grade, and maintainability index). Honesty rule: if any metric gets worse, report it honestly in the table and notes rather than hiding it.
+> 4. Constraints: Follow PEP8 (`flake8` clean), keep comments clear, add an "Exercise 8" section to `practice2/PROMPTS.md` with this prompt and an "Our review and fixes" placeholder, do not touch `seminar2`, `practice1`, or `first_seminar`, and do not commit yet.
+
+### Before / after metrics
+
+| Metric | Before | After | Result |
+|---|---|---|---|
+| Lines of code, total (cloc, with the HTML/CSS/JS) | 1830 | 1752 | better (-78, -4.3 %) |
+| Lines of code, only Python | 1300 | 1222 | better (-78, -6.0 %) |
+| Code lines + comments + blank lines, only Python | 2035 | 2003 | better (-32) |
+| Python files | 18 | 19 | one more (`services/probe.py`) |
+| Tests passed | 254 of 254 | 254 of 254 | same (no test was changed) |
+| Test coverage | 98 % (98.46 %) | 98 % (98.14 %) | **slightly worse** |
+| Statements without a test | 13 of 843 | 15 of 806 | **worse** (+2) |
+| Average cyclomatic complexity | A (3.01) | A (2.43) | better |
+| Worst function | C (11), `get_gop` | B (8), `transcode` and `process_video` | better |
+| Functions with grade B or worse | 11 | 7 | better |
+| Maintainability index, average of the files | A (79.33) | A (80.66) | better |
+| Maintainability index, worst file (`app/main.py`) | A (43.24) | A (52.08) | better |
+
+**What got worse, and other notes**
+- Coverage: the 2 new lines without a test are in `services/thumbnail.py` (90 % -> 83 %). They are the
+  cases "the file has no duration" and "it has no fps". They were not tested before either, but they
+  were the hidden `else` of an `if`, which line coverage does not count. Now each one is a `return`.
+- The maintainability index of 6 files is lower: `gop.py` (83.39 -> 80.94), `thumbnail.py` (84.22 ->
+  81.96), `ffmpeg.py` (72.84 -> 71.95), `hls.py` (63.13 -> 62.62), `transcode.py` (67.73 -> 67.27) and
+  `jobs.py` (55.26 -> 54.81). They have more and smaller functions, and radon penalises the extra lines.
+- Part of the better average complexity comes from having more functions (92 -> 111 blocks). The sum of
+  all the complexities only goes from 277 to 270: most of it was moved, not removed.
+- The reduction is in `app/main.py` (591 -> 510 lines). The services have more lines than before.
+
+**What the agent did**
+- `app/main.py`: `_open_upload()` is a context manager that saves the upload in a temp folder and
+  deletes it. It replaces the `mkdtemp` / `try` / `except` / `rmtree` block of the 14 endpoints that
+  receive a video. `SavedUpload.send()` creates the file responses and `_require_video()` the 400 of a
+  missing file.
+- `FFmpegError` -> 400 and `TimestampError` -> 422 are now two exception handlers of FastAPI.
+- New `services/probe.py`, with the ffprobe questions that several services repeated:
+  `check_is_video()` (it was in `histogram.py`), `get_video_stream()`, `get_duration()` and
+  `is_image_format()`. `parse_component_names()` reads the lists of encoders and filters.
+- Split `get_gop()`, `run_ffmpeg_with_progress()`, `get_bandwidth()`, `extract_thumbnail()`,
+  `transcode()`, `process_video()` and `create_job()`. `JobRunner._fail()` replaces three equal blocks.
+- No unused functions were found. `encode_gop()` is only used by the tests, so it was kept.
+- `_open_upload()` is in `main.py` and not in its own module because a test replaces
+  `app.main.tempfile`, and we did not want to change any test in a refactor.
+- One difference inside the server: the temp folder is now deleted also after an unexpected error (500).
+  Before, only after an FFmpeg error.
+- Also updated `AI_CONTEXT.md` (the helpers that moved) and `requirements.txt` (`pytest-cov`, `radon`).
+
+**Our review and fixes**
+_TODO (Aitana & Ferran): write our review here._
+
+**How it was verified**
+- The 254 tests, without changing any of them, and flake8 without problems.
+- A temporary script (not in the repo) sent the same requests to the old and to the new code, and
+  compared 242 responses and the OpenAPI schema: 11 files (normal, rotated, odd size, audio only,
+  image, text, empty...) in every endpoint, but only 3 in `/jobs`; no file, and wrong options. The schema, status codes (200,
+  202, 400, 404, 422), headers, error messages and files left in the temp folder are the same.
+- The content of 20 responses was different, all from VP8, VP9 or H.264 with a bitrate limit.
+  These encoders do not always write the same bytes (18 of the 20 also changed between two runs of the
+  old code). Both versions run the same 129 FFmpeg commands, in the same order.
+- One ffprobe command changed: `/gop` also asks for the format and the streams, and ignores them.
+- In `ex8_after.txt` the tests were run in two halves at the same time, as `/verify` does, and the
+  coverage was combined. In `ex8_before.txt` they were run at once.
+- Not tested: the web GUI in a browser. Its files did not change.
