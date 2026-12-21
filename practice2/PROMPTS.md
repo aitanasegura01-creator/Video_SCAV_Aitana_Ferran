@@ -388,7 +388,7 @@ We created issue #9, the agent implemented the feature on a separate branch, and
 - Also updated `AI_CONTEXT.md` (the helpers that moved) and `requirements.txt` (`pytest-cov`, `radon`).
 
 **Our review and fixes**
-_TODO (Aitana & Ferran): write our review here._
+The refactoring improved overall modularity and reduced code size and complexity—notably by introducing a shared upload helper across all 14 routes (cutting main.py from 591 to 510 lines) and extracting services/probe.py for centralized metadata parsing. As an extra improvement, temporary folders are now properly cleaned up even after HTTP 500 errors. On the metrics side, lines of code and cyclomatic complexity improved (average 3.01 to 2.43, worst function from grade C to B), while overall test coverage dropped slightly (98.46% to 98.14%) due to two untested edge-case lines in thumbnail.py (videos lacking duration or fps metadata, which were already untested before); we also noted that 6 files showed a slightly lower Maintainability Index and that the AFTER coverage run was executed in two parallel halves. To verify identical behavior, the agent compared 242 pre- and post-refactor responses, and we reviewed its report: identical status codes, headers, error payloads, OpenAPI schema, and all 129 generated FFmpeg commands (the only 20 differing response bodies came from non-deterministic encoder byte outputs).
 
 **How it was verified**
 - The 254 tests, without changing any of them, and flake8 without problems.
