@@ -268,6 +268,8 @@ ffmpeg -y -hide_banner -flags2 +export_mvs -i input.mp4 -map 0:v:0 -map 0:a? \
 **What we had to fix by hand**
 - _First command: the agent proposed ffmpeg -flags2 +export_mvs -i input.mp4 -vf "drawgrid=width=16:height=16:thickness=1:color=white@0.25,codecview=mv=pf+bf+bb" -c:v libx264 -preset veryfast -crf 18 output.mp4. What was wrong: drawgrid only draws a static 16x16 pixel grid rather than the actual H.264 macroblock partitions, and FFmpeg's own block option (codecview=block=true) crashed in our FFmpeg 6.1.1 (corrupted double-linked list, exit 134). What was correct: the motion vectors (-flags2 +export_mvs before -i with codecview=mv=pf+bf+bb) worked properly on the first try. How I verified it: I inspected the three PNG frames in seminar2/screenshots/: frame 1 (an I-frame at 0 s) shows only the grid and no arrows, while frames 2 and 3 show dense motion vector arrows on the moving rabbit and almost none on the static sky. Limitations: at 1080p the arrows are very small and hard to read without zooming in, and vertical mobile videos with rotation metadata can cause misaligned motion vectors._
 
+**Output video (bbb_20s, motion vectors + 16x16 grid):** https://drive.google.com/file/d/1WnCeZxh8_D_kbyOwOuYKnt_qYAh_vh5G/view?usp=sharing
+
 **How it was verified**
 - All of `seminar2/tests` -> 81 passed (11 new + 70 existing, run by the agent in separate parts).
 - Run by the agent through the HTTP API (uvicorn + curl) with a 1080p clip of about 5 s, cut from `bbb_20s.mp4` because there was
