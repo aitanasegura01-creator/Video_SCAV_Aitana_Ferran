@@ -12,6 +12,7 @@ from starlette.background import BackgroundTask
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
 from services.ffmpeg import FFmpegError
 from services.resolution import change_resolution, get_resolution
+from services.video_info import get_video_info
 
 app = FastAPI(
     title="Seminar 2 API",
@@ -126,4 +127,22 @@ def compare_chroma(
     except FFmpegError as exc:
         raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
     finally:  # only JSON is returned, so the files can be deleted right away
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+@app.post("/video-info")
+def video_info(
+    video: UploadFile = File(..., description="Video to inspect"),
+) -> dict[str, Any]:
+    """Return the technical metadata of the uploaded video as JSON.
+
+    Fields: codec, profile, level, bitrate (video stream and whole file, bit/s),
+    fps, pixel format, resolution and duration (s). Unknown values are null.
+    """
+    workdir = tempfile.mkdtemp(prefix="s2_info_")
+    try:
+        return get_video_info(_save_upload(video, workdir))
+    except FFmpegError as exc:
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+    finally:
         shutil.rmtree(workdir, ignore_errors=True)

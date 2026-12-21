@@ -1,0 +1,783 @@
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran/seminar2
+
+▎ Talk with Claude out loud · /voice call
+
+❯ /clear                                                                        
+
+❯ Exercise 3 of the seminar: Create an endpoint to change the chroma            
+  subsampling format of a video (supporting 4:4:4, 4:2:2, and 4:2:0) and        
+  compare the resulting file sizes.                                             
+  Use FFmpeg (specifically mapping to pixel formats yuv444p, yuv422p, and       
+  yuv420p) and follow the same structure as the resolution endpoint (put the    
+  route/endpoint logic in app/ and the FFmpeg processing logic in services/).   
+  I also want the endpoint (or a dedicated comparison mode/response) to         
+  generate all three versions for a given input video and return a JSON         
+  comparing their output file sizes in bytes/MB and the percentage difference   
+  relative to the original.                                                     
+  Add tests with pytest covering the three valid subsampling formats, verifying 
+  the size comparison output, and returning an HTTP 400 or 422 error if an      
+  invalid/non-existent subsampling value or missing video file is passed.       
+  Don't touch practice1 or first_seminar.                                       
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The structure is clear, so I'm adding a service, two endpoints (/chroma and
+  /chroma/compare) and the tests.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2
+      cat > services/chroma.py <<'EOF'…)
+  ⎿  .....................................
+        [100%]
+     37 passed in 10.43s
+     … +37 lines (ctrl+o to expand)
+  ⎿  Created services/chroma.py +72
+       1 +"""Exercise: change the chroma subsampling of a video and compa
+         +re file sizes."""                                              
+       2 +                                                               
+       3 +from pathlib import Path                                       
+       4 +from typing import Any                                         
+       5 +                                                               
+       6 +from services.ffmpeg import FFmpegError, probe_json, run_ffmpeg
+       7 +                                                               
+       8 +# Chroma subsampling format -> FFmpeg pixel format (planar YUV,
+         + 8 bits).                                                      
+       9 +PIXEL_FORMATS: dict[str, str] = {                              
+      10 +    "4:4:4": "yuv444p",  # full chroma resolution              
+      11 +    "4:2:2": "yuv422p",  # half the horizontal chroma resolutio
+         +n                                                              
+      12 +    "4:2:0": "yuv420p",  # half the horizontal and half the ver
+         +tical one                                                      
+      13 +}                                                              
+      14 +                                                               
+      15 +BYTES_PER_MB = 1_000_000                                       
+      16 +                                                               
+      17 +                                                               
+      18 +def change_chroma(input_path: str, output_path: str, subsamplin
+         +g: str) -> None:                                               
+      19 +    """Re-encode the video with the given subsampling ("4:4:4",
+         + "4:2:2", "4:2:0").                                            
+      20 +                                                               
+      21 +    libx264 picks the H.264 profile that supports the pixel for
+         +mat. The encoder                                               
+      22 +    settings are the same for every format, so output sizes are
+         + comparable.                                                   
+      23 +    ALL audio tracks are copied untouched.                     
+      24 +    """                                                        
+      25 +    if subsampling not in PIXEL_FORMATS:                       
+      26 +        raise ValueError(f"unsupported chroma subsampling: {sub
+         +sampling}")                                                    
+      27 +    run_ffmpeg([                                               
+      28 +        "-i", input_path,                                      
+      29 +        "-map", "0:v:0",  # first video stream                 
+      30 +        "-map", "0:a?",   # every audio stream ('?' = fine if t
+         +here is none)                                                  
+      31 +        "-c:v", "libx264",                                     
+      32 +        "-pix_fmt", PIXEL_FORMATS[subsampling],                
+      33 +        "-c:a", "copy",                                        
+      34 +        "-movflags", "+faststart",                             
+      35 +        output_path,                                           
+      36 +    ])                                                         
+      37 +                                                               
+      38 +                                                               
+      39 +def get_pixel_format(path: str) -> str:                        
+      40 +    """Return the pixel format (e.g. ``yuv420p``) of the first 
+         +video stream."""                                               
+     … +32 lines (ctrl+o to expand)
+  ⎿  Updated app/main.py +48
+       3  import shutil
+       4  import tempfile
+       5  from pathlib import Path
+       6 +from typing import Any, Literal                                
+       7 
+       8  from fastapi import FastAPI, File, Form, HTTPException, UploadF
+          ile
+       9  from fastapi.responses import FileResponse
+      10  from starlette.background import BackgroundTask
+      11 
+      12 +from services.chroma import PIXEL_FORMATS, change_chroma, compa
+         +re_chroma_sizes                                                
+      13  from services.ffmpeg import FFmpegError
+      14  from services.resolution import change_resolution, get_resoluti
+          on
+      15 
+     ...
+       81          filename=f"{stem}_{out_w}x{out_h}.mp4",
+       82          background=cleanup,  # delete the temp folder after se
+           nding the file
+       83      )
+       84 +                                                              
+       85 +                                                              
+       86 +@app.post("/chroma", response_class=FileResponse)             
+       87 +def convert_chroma(                                           
+       88 +    video: UploadFile = File(..., description="Video to conver
+          +t"),                                                          
+       89 +    subsampling: Literal["4:4:4", "4:2:2", "4:2:0"] = Form(   
+       90 +        ..., description="Output chroma subsampling format"   
+       91 +    ),                                                        
+       92 +) -> FileResponse:                                            
+       93 +    """Return the uploaded video with another chroma subsampli
+          +ng (MP4, H.264)."""                                           
+       94 +    workdir = tempfile.mkdtemp(prefix="s2_chroma_")           
+       95 +    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_er
+          +rors=True)                                                    
+       96 +    try:                                                      
+       97 +        input_path = _save_upload(video, workdir)             
+       98 +        output_path = str(Path(workdir) / "output.mp4")       
+       99 +        change_chroma(input_path, output_path, subsampling)   
+      100 +    except FFmpegError as exc:                                
+      101 +        shutil.rmtree(workdir, ignore_errors=True)            
+      102 +        raise HTTPException(status_code=400, detail=f"FFmpeg e
+          +rror: {exc.stderr}") from exc                                 
+      103 +                                                              
+      104 +    stem = Path(video.filename or "video").stem               
+      105 +    return FileResponse(                                      
+      106 +        output_path,                                          
+      107 +        media_type="video/mp4",                               
+     … +22 lines (ctrl+o to expand)
+  ⎿  Created tests/test_chroma.py +129
+        1 +"""Tests for the POST /chroma and POST /chroma/compare endpoin
+          +ts."""                                                        
+        2 +                                                              
+        3 +from pathlib import Path                                      
+        4 +import sys                                                    
+        5 +                                                              
+        6 +import pytest                                                 
+        7 +from fastapi.testclient import TestClient                     
+        8 +                                                              
+        9 +# Add seminar2/ to the path so tests work from the repo root o
+          +r from seminar2/                                              
+       10 +SEMINAR2_ROOT = Path(__file__).resolve().parents[1]           
+       11 +if str(SEMINAR2_ROOT) not in sys.path:                        
+       12 +    sys.path.insert(0, str(SEMINAR2_ROOT))                    
+       13 +                                                              
+       14 +from app.main import app                                      
+       15 +from services.chroma import get_pixel_format                  
+       16 +from services.ffmpeg import probe_json, run_ffmpeg            
+       17 +                                                              
+       18 +client = TestClient(app)                                      
+       19 +                                                              
+       20 +FORMATS = {"4:4:4": "yuv444p", "4:2:2": "yuv422p", "4:2:0": "y
+          +uv420p"}                                                      
+       21 +                                                              
+       22 +                                                              
+       23 +@pytest.fixture(scope="module")                               
+       24 +def sample_video(tmp_path_factory: pytest.TempPathFactory) -> 
+          +Path:                                                         
+       25 +    """Generate a 1 s, 320x240, 4:2:0 video with TWO audio tra
+          +cks (mp3 + ac3)."""                                           
+       26 +    path = tmp_path_factory.mktemp("media") / "sample.mp4"    
+       27 +    run_ffmpeg([                                              
+       28 +        "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:dur
+          +ation=1",                                                     
+       29 +        "-f", "lavfi", "-i", "sine=frequency=440:duration=1", 
+       30 +        "-f", "lavfi", "-i", "sine=frequency=880:duration=1", 
+       31 +        "-map", "0:v", "-map", "1:a", "-map", "2:a",          
+       32 +        "-c:v", "libx264", "-pix_fmt", "yuv420p",             
+       33 +        "-c:a:0", "libmp3lame", "-c:a:1", "ac3",              
+       34 +        "-shortest", str(path),                               
+       35 +    ])                                                        
+       36 +    return path                                               
+       37 +                                                              
+       38 +                                                              
+       39 +def _post(url: str, video: Path, data: dict[str, str] | None =
+          + None):                                                       
+       40 +    """Send ``video`` to ``url`` with the given form fields.""
+          +"                                                             
+     … +89 lines (ctrl+o to expand)
+  ⎿  (timeout 6m 40s)
+
+● All 37 tests pass, but the manual check on the 20-second clip timed out, so
+  it's still unverified. I'm rerunning it on a 5-second cut while updating the
+  README, and I'll look at the temp folder left behind by the killed server. 
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2
+      python3 - <<'EOF'…)
+  ⎿  diff --git a/seminar2/README.md b/seminar2/README.md
+     index 0a49e63..572e21d 100644
+     --- a/seminar2/README.md
+     … +21 lines (ctrl+o to expand)
+  ⎿  Updated README.md +8
+      10  |---|---|---|
+      11  | GET | `/health` | Health check → `{"status": "ok"}` |
+      12  | POST | `/resolution` | Rescales an uploaded video. Give `widt
+          h`, `height` or both (even, 1–7680); if only one is given the o
+          ther keeps the aspect ratio (rounded to even). Neither → 422. R
+          eturns MP4 (H.264) with **all** audio tracks copied. |
+      13 +| POST | `/chroma` | Changes the chroma subsampling. `subsampli
+         +ng` = `4:4:4`, `4:2:2` or `4:2:0` (anything else → 422). Return
+         +s MP4 (H.264) with all audio tracks copied. |                  
+      14 +| POST | `/chroma/compare` | Generates the three versions and r
+         +eturns JSON with the size of each one (bytes and MB = 10^6 byte
+         +s) and the % difference relative to the original. |            
+      15 
+      16  ```bash
+      17  curl http://localhost:8000/health
+     ...
+      22  curl -X POST http://localhost:8000/resolution \
+      23    -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" \
+      24    -F width=640 -o bbb_w640.mp4
+      25 +# chroma subsampling: one version, or the size comparison of th
+         +e three                                                        
+      26 +curl -X POST http://localhost:8000/chroma \                    
+      27 +  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" \   
+      28 +  -F subsampling=4:2:2 -o bbb_yuv422p.mp4                      
+      29 +curl -X POST http://localhost:8000/chroma/compare \            
+      30 +  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4"     
+      31  ```
+
+● Real-footage results are in, and 4:4:4 came out smaller than 4:2:2, which I
+  suspect is x264 quantising chroma more coarsely; I'm checking that and then
+  shutting down my leftover server. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Confirmed: x264 uses a chroma QP offset of +4 for 4:4:4 and −2 for the other
+  two. I'll log that in PROMPTS.md and clean up my leftover process and temp
+  folder.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran
+      ps -p 9271 -o args= | grep -q s2_chroma_j5if7m1i && kill 9271; sleep 1…)
+  ⎿  13
+     15 tests collected in 0.19s
+     ls: cannot access '/tmp/s2_chroma_*': No such file or directory
+     … +5 lines (ctrl+o to expand)
+  ⎿  Updated PROMPTS.md +37
+      53  - Manual test with 10 s of the original BBB (2 audio tracks) an
+          d `width=640` (`screenshots/ex2_ffprobe.txt`):
+      54    - The INPUT has 2 audio tracks (mp3 and ac3) and the OUTPUT a
+          lso has 2, with the same codecs and channels. None was lost.
+      55    - With width=640 the output is 640x360, because 1920/640 = 3
+          and 1080/3 = 360. The 16:9 aspect ratio is kept and the height
+          is even.
+      56 +                                                               
+      57 +---                                                            
+      58 +                                                               
+      59 +## Exercise 3 - Chroma subsampling (`POST /chroma`, `POST /chro
+         +ma/compare`)                                                   
+      60 +                                                               
+      61 +**Prompt**                                                     
+      62 +> Exercise 3 of the seminar: Create an endpoint to change the c
+         +hroma subsampling format of a video (supporting 4:4:4, 4:2:2, a
+         +nd 4:2:0) and compare the resulting file sizes.                
+      63 +> Use FFmpeg (specifically mapping to pixel formats yuv444p, yu
+         +v422p, and yuv420p) and follow the same structure as the resolu
+         +tion endpoint (put the route/endpoint logic in app/ and the FFm
+         +peg processing logic in services/).                            
+      64 +> I also want the endpoint (or a dedicated comparison mode/resp
+         +onse) to generate all three versions for a given input video an
+         +d return a JSON comparing their output file sizes in bytes/MB a
+         +nd the percentage difference relative to the original.         
+      65 +> Add tests with pytest covering the three valid subsampling fo
+         +rmats, verifying the size comparison output, and returning an H
+         +TTP 400 or 422 error if an invalid/non-existent subsampling val
+         +ue or missing video file is passed.                            
+      66 +> Don't touch practice1 or first_seminar.                      
+      67 +                                                               
+      68 +**What the agent did**                                         
+      69 +- `services/chroma.py`: conversion with libx264 + `-pix_fmt`, a
+         +ll audio tracks copied, and the size comparison.               
+      70 +- `app/main.py`: `POST /chroma` returns one converted MP4; `POS
+         +T /chroma/compare` returns the JSON.                           
+      71 +- `tests/test_chroma.py`: 15 tests (three formats, sizes and pe
+         +rcentages, 422 and 400 errors).                                
+      72 +                                                               
+      73 +**What we had to fix by hand**                                 
+      74 +- _TODO (Aitana / Ferran): fill in after the review._          
+      75 +                                                               
+      76 +**How it was verified**                                        
+      77 +- `pytest seminar2/tests -v` -> 37 passed.                     
+      78 +- Manual test by the agent of `/chroma/compare` with the first 
+         +5 s of `bbb_20s.mp4` (1080p, 4:2:0, 1,069,022 bytes):          
+      79 +                                                               
+      80 +| Format | Size (bytes) | Difference vs original |             
+      81 +|---|---|---|                                                  
+      82 +| 4:4:4 | 1,054,093 | -1.40 % |                                
+      83 +| 4:2:2 | 1,115,980 | +4.39 % |                                
+      84 +| 4:2:0 | 1,046,586 | -2.10 % |                                
+      85 +                                                               
+      86 +**How to read the results**                                    
+      87 +- Uncompressed, 4:4:4 has twice the samples of 4:2:0 and 4:2:2 
+         +has 1.33 times. After H.264 the differences are                
+      88 +  small, because BBB is already 4:2:0: converting it up only in
+         +terpolates chroma and adds no real detail.                     
+      89 +- 4:4:4 is smaller than 4:2:2 because x264 compresses its chrom
+         +a more by default                                              
+      90 +  (`chroma_qp_offset` is 4 for 4:4:4 and -2 for the other two, 
+         +read from the x264 info inside the files).                     
+      91 +- The original was encoded with other settings, so part of each
+         + difference comes from re-encoding, not from the               
+      92 +  subsampling. The 4:2:0 row shows that effect alone.          
+
+● Exercise 3 is done: there are two new endpoints, and all 37 tests pass (15 of
+  them new). I haven't committed anything, and practice1 and first_seminar are
+  untouched.
+
+  - POST /chroma takes video and subsampling (4:4:4, 4:2:2 or 4:2:0) and returns
+    the converted MP4, with all audio tracks copied.
+  - POST /chroma/compare takes video, generates all three versions and returns
+    the JSON with bytes, MB (10^6 bytes) and % difference from the original.
+  - Errors: an invalid or missing subsampling, or a missing video, returns 422.
+    A file that isn't a video, or has no video stream, returns 400.
+
+  The FFmpeg logic is in services/chroma.py and the routes are in app/main.py. I
+  also updated README.md and PROMPTS.md.
+
+  I ran the comparison on the first 5 s of your 1080p Big Buck Bunny clip
+  (1,069,022 bytes):
+
+  ┌────────┬───────────┬─────────────┐
+  │ Format │   Bytes   │ vs original │
+  ├────────┼───────────┼─────────────┤
+  │ 4:4:4  │ 1,054,093 │ −1.40 %     │
+  ├────────┼───────────┼─────────────┤
+  │ 4:2:2  │ 1,115,980 │ +4.39 %     │
+  ├────────┼───────────┼─────────────┤
+  │ 4:2:0  │ 1,046,586 │ −2.10 %     │
+  └────────┴───────────┴─────────────┘
+
+  Reading these results for your report:
+  - Differences are small because the source is already 4:2:0, so converting it
+    up adds no real colour detail.
+  - 4:4:4 is smaller than 4:2:2 because x264 compresses 4:4:4 colour more by
+    default. I confirmed that in the encoder settings stored in the output
+    files.
+  - Re-encoding also changes the size, so not all of the difference comes from
+    subsampling. The 4:2:0 row shows that effect alone.
+
+  Before you submit:
+  - Speed: /chroma/compare does three encodes, so it is slow on this 2-core
+    Colab. The 5 s clip took about 76 s. The 20 s clip hadn't finished when I
+    stopped waiting at 100 s, so expect several minutes.
+  - Left for you: fill in the "What we had to fix by hand" TODO in PROMPTS.md,
+    and export the agent log to agent_logs/.
+
+✻ Brewed for 5m 26s · done 4:57 PM
+
+❯ Run the chroma subsampling size comparison (4:4:4 vs 4:2:2 vs 4:2:0) using    
+  our new endpoint on the same 5s Big Buck Bunny clip as before, and save the   
+  output result as evidence in seminar2/screenshots/ex3_size_comparison.txt,    
+  using the same format as seminar2/screenshots/ex2_ffprobe.txt. Do not modify  
+  any other code or touch practice1 or first_seminar.                           
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● The format is a title line, then --- INPUT --- and --- OUTPUT --- blocks with
+  pipe-separated key=value lines. I'll run the endpoint and write its values in
+  that layout.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2
+      S=/tmp/claude-0/s/174380139683/scratchpad…)
+  ⎿  HTTP 200 in 37.278676s
+     {
+       "original": {
+     … +40 lines (ctrl+o to expand)
+  ⎿  Created screenshots/ex3_size_comparison.txt +9
+      1 +POST /chroma/compare on 5 s of BBB (1080p)                      
+      2 +                                                                
+      3 +--- INPUT ---                                                   
+      4 +original|pix_fmt=yuv420p|size_bytes=1069022|size_mb=1.069       
+      5 +                                                                
+      6 +--- OUTPUT ---                                                  
+      7 +version|subsampling=4:4:4|pix_fmt=yuv444p|size_bytes=1054093|siz
+        +e_mb=1.054|difference_percent=-1.4                              
+      8 +version|subsampling=4:2:2|pix_fmt=yuv422p|size_bytes=1115980|siz
+        +e_mb=1.116|difference_percent=4.39                              
+      9 +version|subsampling=4:2:0|pix_fmt=yuv420p|size_bytes=1046586|siz
+        +e_mb=1.047|difference_percent=-2.1                              
+  ⎿  (timeout 4m)
+
+● I ran POST /chroma/compare on the same 5 s clip and saved the result in
+  seminar2/screenshots/ex3_size_comparison.txt. It uses the same layout as
+  ex2_ffprobe.txt:
+
+  POST /chroma/compare on 5 s of BBB (1080p)
+
+  --- INPUT ---
+  original|pix_fmt=yuv420p|size_bytes=1069022|size_mb=1.069
+
+  --- OUTPUT ---
+  version|subsampling=4:4:4|pix_fmt=yuv444p|size_bytes=1054093|size_mb=1.054|dif
+  ference_percent=-1.4
+  version|subsampling=4:2:2|pix_fmt=yuv422p|size_bytes=1115980|size_mb=1.116|dif
+  ference_percent=4.39
+  version|subsampling=4:2:0|pix_fmt=yuv420p|size_bytes=1046586|size_mb=1.047|dif
+  ference_percent=-2.1
+
+  - Same results as before: the sizes match the first run byte for byte, so they
+    agree with the table in PROMPTS.md.
+  - Faster this time: the request took 37 s. The 76 s I reported earlier was
+    inflated because a leftover encode of mine was running at the same time. The
+    20 s clip should therefore also be quicker than the "several minutes" I
+    estimated, probably around 2.5 minutes.
+  - Source of the values: they come from the endpoint's JSON response, laid out
+    like the exercise 2 file, not from raw ffprobe output.
+
+  I didn't change any other project files in this step, and nothing is
+  committed. PROMPTS.md doesn't mention the new evidence file yet, so you may
+  want to add a reference to it under "How it was verified".
+
+✻ Sautéed for 53s · done 5:04 PM
+
+❯ Add the evidence file reference to PROMPTS.md                                 
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2
+      python3 - <<'EOF'…)
+  ⎿  77-- `pytest seminar2/tests -v` -> 37 passed.
+     78-- Manual test by the agent of `/chroma/compare` with the first 5 s
+     of `bbb_20s.mp4` (1080p, 4:2:0, 1,069,022 bytes)
+     … +4 lines (ctrl+o to expand)
+  ⎿  Updated PROMPTS.md +2 -1
+      75 
+      76  **How it was verified**
+      77  - `pytest seminar2/tests -v` -> 37 passed.
+      78 -- Manual test by the agent of `/chroma/compare` with the first 
+         -5 s of `bbb_20s.mp4` (1080p, 4:2:0, 1,069,022 bytes):          
+      78 +- Manual test by the agent of `/chroma/compare` with the first 
+         +5 s of `bbb_20s.mp4` (1080p, 4:2:0, 1,069,022 bytes)           
+      79 +  (`screenshots/ex3_size_comparison.txt`):                     
+      80 
+      81  | Format | Size (bytes) | Difference vs original |
+      82  |---|---|---|
+
+● I added the reference to screenshots/ex3_size_comparison.txt in
+  seminar2/PROMPTS.md, in Exercise 3 under "How it was verified", right above
+  the results table. Nothing else changed, and nothing is committed.
+
+  The "What we had to fix by hand" TODO in that section is still yours to fill
+  in.
+
+✻ Churned for 5s · done 5:06 PM
+
+❯ /export ex3_log.txt                                                           
+  ⎿  Conversation exported to
+     /content/Video_SCAV_Aitana_Ferran/seminar2/ex3_log.txt
+
+❯ Exercise 4 of the seminar: Create an endpoint that receives a video file and  
+  returns a JSON with its relevant technical metadata.                          
+  Use ffprobe with JSON output (-print_format json -show_format -show_streams)  
+  and follow our existing project structure (put the endpoint route in app/ and 
+  the ffprobe parsing logic in services/).                                      
+  Extract at least these 8 fields from the video: codec, profile, level,        
+  bitrate, fps, pixel format (pix_fmt), resolution (width and height), and      
+  duration.                                                                     
+  Run this new endpoint on our 5s Big Buck Bunny clip and save the formatted    
+  JSON response as evidence in seminar2/screenshots/ex4_video_info.json.        
+  Add tests with pytest covering a valid video response (verifying all expected 
+  JSON fields) and error handling (returning HTTP 400 or 422 if the file is     
+  missing, invalid, or corrupted).                                              
+  Also update PROMPTS.md with the prompt and verification summary for Exercise  
+  4.                                                                            
+  Don't touch practice1 or first_seminar.                                       
+
+● probe_json in services/ffmpeg.py already runs exactly that ffprobe command
+  (-of is the short form of -print_format), so I'll reuse it. First I'm checking
+  what ffprobe returns for the clip and for some non-video files.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● ffprobe accepts still images, even a PNG renamed to .mp4, so I'll reject those
+  explicitly.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2
+      S=/tmp/claude-0/s/174380139683/scratchpad…)
+  ⎿  ..............................................
+        [100%]
+     46 passed in 13.67s
+     … +21 lines (ctrl+o to expand)
+  ⎿  Created services/video_info.py +69
+       1 +"""Exercise: extract the relevant technical metadata of a video
+         + with ffprobe."""                                              
+       2 +                                                               
+       3 +from typing import Any                                         
+       4 +                                                               
+       5 +from services.ffmpeg import FFmpegError, probe_json            
+       6 +                                                               
+       7 +# ffprobe gives the level as an integer: H.264 stores level x 1
+         +0 (40 = 4.0)                                                   
+       8 +# and HEVC stores level x 30 (120 = 4.0).                      
+       9 +LEVEL_SCALE: dict[str, int] = {"h264": 10, "hevc": 30}         
+      10 +                                                               
+      11 +                                                               
+      12 +def _to_number(value: Any, cast: type = float) -> Any:         
+      13 +    """Convert an ffprobe string to a number, or ``None`` if it
+         + is missing."""                                                
+      14 +    try:                                                       
+      15 +        return cast(value)                                     
+      16 +    except (TypeError, ValueError):                            
+      17 +        return None                                            
+      18 +                                                               
+      19 +                                                               
+      20 +def _parse_fps(rate: str | None) -> float | None:              
+      21 +    """Convert an ffprobe fraction (``30000/1001``) to fps (``2
+         +9.97``)."""                                                    
+      22 +    num, _, den = (rate or "").partition("/")                  
+      23 +    numerator, denominator = _to_number(num), _to_number(den or
+         + 1)                                                            
+      24 +    if not numerator or not denominator:  # ffprobe uses "0/0" 
+         +for unknown                                                    
+      25 +        return None                                            
+      26 +    return round(numerator / denominator, 3)                   
+      27 +                                                               
+      28 +                                                               
+      29 +def _parse_level(codec: str | None, level: int | None) -> str |
+         + None:                                                         
+      30 +    """Return the codec level in its usual notation (e.g. ``4.0
+         +``)."""                                                        
+      31 +    if level is None or level < 0:  # ffprobe uses negative val
+         +ues for unknown                                                
+      32 +        return None                                            
+      33 +    scale = LEVEL_SCALE.get(codec or "")                       
+      34 +    return f"{level / scale:.1f}" if scale else str(level)     
+      35 +                                                               
+      36 +                                                               
+      37 +def get_video_info(path: str) -> dict[str, Any]:               
+      38 +    """Return the main metadata of the first video stream of a 
+         +file.                                                          
+      39 +                                                               
+      40 +    A field is ``None`` when the file does not provide it (e.g.
+         + MKV files often                                               
+     … +29 lines (ctrl+o to expand)
+  ⎿  Updated app/main.py +19
+      12  from services.chroma import PIXEL_FORMATS, change_chroma, compa
+          re_chroma_sizes
+      13  from services.ffmpeg import FFmpegError
+      14  from services.resolution import change_resolution, get_resoluti
+          on
+      15 +from services.video_info import get_video_info                 
+      16 
+      17  app = FastAPI(
+      18      title="Seminar 2 API",
+     ...
+      128          raise HTTPException(status_code=400, detail=f"FFmpeg e
+           rror: {exc.stderr}") from exc
+      129      finally:  # only JSON is returned, so the files can be del
+           eted right away
+      130          shutil.rmtree(workdir, ignore_errors=True)
+      131 +                                                              
+      132 +                                                              
+      133 +@app.post("/video-info")                                      
+      134 +def video_info(                                               
+      135 +    video: UploadFile = File(..., description="Video to inspec
+          +t"),                                                          
+      136 +) -> dict[str, Any]:                                          
+      137 +    """Return the technical metadata of the uploaded video as 
+          +JSON.                                                         
+      138 +                                                              
+      139 +    Fields: codec, profile, level, bitrate (video stream and w
+          +hole file, bit/s),                                            
+      140 +    fps, pixel format, resolution and duration (s). Unknown va
+          +lues are null.                                                
+      141 +    """                                                       
+      142 +    workdir = tempfile.mkdtemp(prefix="s2_info_")             
+      143 +    try:                                                      
+      144 +        return get_video_info(_save_upload(video, workdir))   
+      145 +    except FFmpegError as exc:                                
+      146 +        raise HTTPException(status_code=400, detail=f"FFmpeg e
+          +rror: {exc.stderr}") from exc                                 
+      147 +    finally:                                                  
+      148 +        shutil.rmtree(workdir, ignore_errors=True)            
+  ⎿  Updated README.md +4
+      12  | POST | `/resolution` | Rescales an uploaded video. Give `widt
+          h`, `height` or both (even, 1–7680); if only one is given the o
+          ther keeps the aspect ratio (rounded to even). Neither → 422. R
+          eturns MP4 (H.264) with **all** audio tracks copied. |
+      13  | POST | `/chroma` | Changes the chroma subsampling. `subsampli
+          ng` = `4:4:4`, `4:2:2` or `4:2:0` (anything else → 422). Return
+          s MP4 (H.264) with all audio tracks copied. |
+      14  | POST | `/chroma/compare` | Generates the three versions and r
+          eturns JSON with the size of each one (bytes and MB = 10^6 byte
+          s) and the % difference relative to the original. |
+      15 +| POST | `/video-info` | Returns JSON with the video's codec, p
+         +rofile, level, bitrate (video stream and whole file, bit/s), fp
+         +s, pixel format, resolution and duration (s). Values the file d
+         +oes not provide are `null`. |                                  
+      16 
+      17  ```bash
+      18  curl http://localhost:8000/health
+     ...
+      29    -F subsampling=4:2:2 -o bbb_yuv422p.mp4
+      30  curl -X POST http://localhost:8000/chroma/compare \
+      31    -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4"
+      32 +# technical metadata as JSON                                   
+      33 +curl -X POST http://localhost:8000/video-info \                
+      34 +  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4"     
+      35  ```
+  ⎿  Created tests/test_video_info.py +121
+        1 +"""Tests for the POST /video-info endpoint (technical metadata
+          +)."""                                                         
+        2 +                                                              
+        3 +from pathlib import Path                                      
+        4 +import sys                                                    
+        5 +                                                              
+        6 +import pytest                                                 
+        7 +from fastapi.testclient import TestClient                     
+        8 +                                                              
+        9 +# Add seminar2/ to the path so tests work from the repo root o
+          +r from seminar2/                                              
+       10 +SEMINAR2_ROOT = Path(__file__).resolve().parents[1]           
+       11 +if str(SEMINAR2_ROOT) not in sys.path:                        
+       12 +    sys.path.insert(0, str(SEMINAR2_ROOT))                    
+       13 +                                                              
+       14 +from app.main import app                                      
+       15 +from services.ffmpeg import run_ffmpeg                        
+       16 +                                                              
+       17 +client = TestClient(app)                                      
+       18 +                                                              
+       19 +                                                              
+       20 +def _make_video(path: Path, rate: str = "25") -> Path:        
+       21 +    """Generate a 1 s, 320x240 H.264 Main@3.0 video with a sin
+          +e audio track."""                                             
+       22 +    run_ffmpeg([                                              
+       23 +        "-f", "lavfi", "-i", f"testsrc=size=320x240:rate={rate
+          +}:duration=1",                                                
+       24 +        "-f", "lavfi", "-i", "sine=frequency=440:duration=1", 
+       25 +        "-c:v", "libx264", "-pix_fmt", "yuv420p",             
+       26 +        "-profile:v", "main", "-level:v", "3.0", "-c:a", "aac"
+          +,                                                             
+       27 +        "-shortest", str(path),                               
+       28 +    ])                                                        
+       29 +    return path                                               
+       30 +                                                              
+       31 +                                                              
+       32 +@pytest.fixture(scope="module")                               
+       33 +def sample_video(tmp_path_factory: pytest.TempPathFactory) -> 
+          +Path:                                                         
+       34 +    """Return a small MP4 with known metadata."""             
+       35 +    return _make_video(tmp_path_factory.mktemp("media") / "sam
+          +ple.mp4")                                                     
+       36 +                                                              
+       37 +                                                              
+       38 +def _post(video: Path):                                       
+       39 +    """Send ``video`` to /video-info."""                      
+       40 +    with open(video, "rb") as fh:                             
+     … +81 lines (ctrl+o to expand)
+  ⎿  Created screenshots/ex4_video_info.json +14
+       1 +{                                                              
+       2 +    "codec": "h264",                                           
+       3 +    "profile": "High",                                         
+       4 +    "level": "4.0",                                            
+       5 +    "bitrate": 1298363,                                        
+       6 +    "overall_bitrate": 1687929,                                
+       7 +    "fps": 30.0,                                               
+       8 +    "pix_fmt": "yuv420p",                                      
+       9 +    "resolution": {                                            
+      10 +        "width": 1920,                                         
+      11 +        "height": 1080                                         
+      12 +    },                                                         
+      13 +    "duration": 5.066667                                       
+      14 +}                                                              
+  ⎿  (timeout 3m)
+● All 46 tests pass, and the endpoint's values match the raw ffprobe output from
+  earlier. Last step is PROMPTS.md.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2
+      cat >> PROMPTS.md <<'EOF'…)
+  ⎿  119:- _TODO (Aitana / Ferran): fill in after the review._
+      M PROMPTS.md
+      M README.md
+     … +9 lines (ctrl+o to expand)
+  ⎿  Updated PROMPTS.md +31
+       91    (`chroma_qp_offset` is 4 for 4:4:4 and -2 for the other two,
+            read from the x264 info inside the files).
+       92  - The original was encoded with other settings, so part of eac
+           h difference comes from re-encoding, not from the
+       93    subsampling. The 4:2:0 row shows that effect alone.
+       94 +                                                              
+       95 +---                                                           
+       96 +                                                              
+       97 +## Exercise 4 - Video metadata (`POST /video-info`)           
+       98 +                                                              
+       99 +**Prompt**                                                    
+      100 +> Exercise 4 of the seminar: Create an endpoint that receives 
+          +a video file and returns a JSON with its relevant technical me
+          +tadata.                                                       
+      101 +> Use ffprobe with JSON output (`-print_format json -show_form
+          +at -show_streams`) and follow our existing project structure (
+          +put the endpoint route in `app/` and the ffprobe parsing logic
+          + in `services/`).                                             
+      102 +> Extract at least these 8 fields from the video: codec, profi
+          +le, level, bitrate, fps, pixel format (`pix_fmt`), resolution 
+          +(width and height), and duration.                             
+      103 +> Run this new endpoint on our 5s Big Buck Bunny clip and save
+          + the formatted JSON response as evidence in `seminar2/screensh
+          +ots/ex4_video_info.json`.                                     
+      104 +> Add tests with pytest covering a valid video response (verif
+          +ying all expected JSON fields) and error handling (returning H
+          +TTP 400 or 422 if the file is missing, invalid, or corrupted).
+      105 +> Also update `PROMPTS.md` with the prompt and verification su
+          +mmary for Exercise 4.                                         
+      106 +> Don't touch `practice1` or `first_seminar`.                 
+      107 +                                                              
+      108 +**What the agent did**                                        
+      109 +- `services/video_info.py`: reads the ffprobe JSON with the ex
+          +isting `probe_json` wrapper (`-of json` is the same           
+      110 +  option as `-print_format json`) and converts the values: lev
+          +el `40` -> `"4.0"`, fps `"30/1"` -> `30.0`.                   
+      111 +- `app/main.py`: `POST /video-info` returns the JSON.         
+      112 +- Added a ninth field, `overall_bitrate` (whole file), because
+          + `bitrate` is only the video stream.                          
+      113 +- Values that the file does not provide are `null` (e.g. MKV f
+          +iles often have no bitrate per stream).                       
+      114 +- Images are rejected with 400, because ffprobe opens them as 
+          +if they were videos.                                          
+      115 +- `tests/test_video_info.py`: 9 tests (all fields, 29.97 fps, 
+          +MKV, and errors: missing, empty, text, corrupted,             
+      116 +  audio-only and image files).                                
+      117 +                                                              
+      118 +**What we had to fix by hand**                                
+      119 +- _TODO (Aitana / Ferran): fill in after the review._         
+      120 +                                                              
+      121 +**How it was verified**                                       
+      122 +- `pytest seminar2/tests -v` -> 46 passed.                    
+      123 +- Run by the agent on the first 5 s of `bbb_20s.mp4` (`screens
+          +hots/ex4_video_info.json`): H.264 High@4.0, yuv420p,          
+      124 +  1920x1080, 30 fps, 5.07 s, 1.30 Mb/s video and 1.69 Mb/s in 
+          +total. The values match the direct `ffprobe` output.          
+
+● Exercise 4 is done: POST /video-info takes a video and returns its technical
+  metadata as JSON. All 46 tests pass (9 of them new). Nothing is committed, and
+  practice1 and first_seminar are untouched.
+
+  This is the response for the 5 s Big Buck Bunny clip, saved in
+  seminar2/screenshots/ex4_video_info.json. The values match a direct ffprobe
+  run on the same file.
+
+  {
+      "codec": "h264",
+      "profile": "High",
+      "level": "4.0",
+      "bitrate": 1298363,
+      "overall_bitrate": 1687929,
+      "fps": 30.0,
+      "pix_fmt": "yuv420p",
+      "resolution": {
+          "width": 1920,
+          "height": 1080
+      },
+      "duration": 5.066667
+  }
+
+  Good to know when you review:
+  - Two bitrates: bitrate is only the video stream. I added overall_bitrate for
+    the whole file, including audio. Both are in bits per second.
+  - Level: ffprobe reports it as 40, and I convert it to the usual 4.0 notation
+    for H.264 and HEVC.
+  - Missing values: anything the file doesn't provide is null. For example, MKV
+    files often have no bitrate per stream.
+  - Errors: a missing file returns 422. Empty, non-video, corrupted, audio-only
+    and image files return 400.
+  - Limit on corruption: ffprobe mainly reads the headers, so a file with intact
+    headers but damaged frames can still return 200.
+
+  The parsing is in services/video_info.py and the route is in app/main.py. I
+  also updated README.md and PROMPTS.md.
+
+  Left for you: fill in the "What we had to fix by hand" TODO for Exercise 4 in
+  PROMPTS.md, and export this session's log to agent_logs/.
+
+✻ Baked for 1m 10s · done 5:18 PM

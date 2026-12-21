@@ -91,3 +91,34 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
   (`chroma_qp_offset` is 4 for 4:4:4 and -2 for the other two, read from the x264 info inside the files).
 - The original was encoded with other settings, so part of each difference comes from re-encoding, not from the
   subsampling. The 4:2:0 row shows that effect alone.
+
+---
+
+## Exercise 4 - Video metadata (`POST /video-info`)
+
+**Prompt**
+> Exercise 4 of the seminar: Create an endpoint that receives a video file and returns a JSON with its relevant technical metadata.
+> Use ffprobe with JSON output (`-print_format json -show_format -show_streams`) and follow our existing project structure (put the endpoint route in `app/` and the ffprobe parsing logic in `services/`).
+> Extract at least these 8 fields from the video: codec, profile, level, bitrate, fps, pixel format (`pix_fmt`), resolution (width and height), and duration.
+> Run this new endpoint on our 5s Big Buck Bunny clip and save the formatted JSON response as evidence in `seminar2/screenshots/ex4_video_info.json`.
+> Add tests with pytest covering a valid video response (verifying all expected JSON fields) and error handling (returning HTTP 400 or 422 if the file is missing, invalid, or corrupted).
+> Also update `PROMPTS.md` with the prompt and verification summary for Exercise 4.
+> Don't touch `practice1` or `first_seminar`.
+
+**What the agent did**
+- `services/video_info.py`: reads the ffprobe JSON with the existing `probe_json` wrapper (`-of json` is the same
+  option as `-print_format json`) and converts the values: level `40` -> `"4.0"`, fps `"30/1"` -> `30.0`.
+- `app/main.py`: `POST /video-info` returns the JSON.
+- Added a ninth field, `overall_bitrate` (whole file), because `bitrate` is only the video stream.
+- Values that the file does not provide are `null` (e.g. MKV files often have no bitrate per stream).
+- Images are rejected with 400, because ffprobe opens them as if they were videos.
+- `tests/test_video_info.py`: 9 tests (all fields, 29.97 fps, MKV, and errors: missing, empty, text, corrupted,
+  audio-only and image files).
+
+**What we had to fix by hand**
+- _The code worked on the first try: all 46 pytest tests passed and the JSON output was generated correctly on the first attempt. On its own initiative, the agent also included overall_bitrate (total file bitrate) alongside the video stream bitrate, which is a useful addition so I decided to keep it. The agent checked that all extracted values match the output of running ffprobe directly on the same clip, and I reviewed the JSON. The agent also pointed out a minor limitation: since ffprobe only inspects container and stream headers, a file with valid headers but corrupted frame payloads could still return an HTTP 200 response._
+
+**How it was verified**
+- `pytest seminar2/tests -v` -> 46 passed.
+- Run by the agent on the first 5 s of `bbb_20s.mp4` (`screenshots/ex4_video_info.json`): H.264 High@4.0, yuv420p,
+  1920x1080, 30 fps, 5.07 s, 1.30 Mb/s video and 1.69 Mb/s in total. The values match the direct `ffprobe` output.
