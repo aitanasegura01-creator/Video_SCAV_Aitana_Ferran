@@ -6,8 +6,7 @@
 - Claude (chat, claude.ai) as a step-by-step guide: it helped set up Colab + GitHub, drafted `AI_CONTEXT.md` and `EX1_COMPARISON.md` (we reviewed them), and helped to reorganise this file.
 - Claude Code (Opus 5.5) as the coding agent, in the Colab terminal.
 - Gemini, only in Exercise 10, to compare it with Claude Code.
-- The prompts from Exercise 3 to 10 were written by us, and the Exercise 9 explanation paragraph was written without AI.
-
+- In Exercises 1 and 2 the Claude chat helped us to write some of the prompts (marked in each exercise). From Exercise 3 to 10, all the prompts were written by us.
 ---
 
 ## Exercise 1 - AI context (`AI_CONTEXT.md`)
