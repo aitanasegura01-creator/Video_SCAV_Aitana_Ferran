@@ -13,6 +13,7 @@ from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
 from services.container import build_container
 from services.ffmpeg import FFmpegError
 from services.resolution import change_resolution, get_resolution
+from services.tracks import get_tracks
 from services.video_info import get_video_info
 
 app = FastAPI(
@@ -182,3 +183,17 @@ def create_bbb_container(
         filename=f"{stem}_container.mp4",
         background=cleanup,  # delete the temp folder after sending the file
     )
+
+
+@app.post("/tracks")
+def count_tracks(
+    video: UploadFile = File(..., description="MP4 file to inspect"),
+) -> dict[str, Any]:
+    """Return how many tracks the uploaded MP4 has, with the type and codec of each."""
+    workdir = tempfile.mkdtemp(prefix="s2_tracks_")
+    try:
+        return get_tracks(_save_upload(video, workdir))
+    except FFmpegError as exc:
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+    finally:  # only JSON is returned, so the file can be deleted right away
+        shutil.rmtree(workdir, ignore_errors=True)
