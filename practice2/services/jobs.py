@@ -1,13 +1,14 @@
 """Exercise 6: queue of encoding jobs that run in the background, with their progress."""
 
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 import logging
 import os
 from pathlib import Path
 import queue
 import threading
-from typing import Any
+from typing import Any, Literal
 
 from services.codecs import CODEC_CONFIGS
 from services.ffmpeg import FFmpegError, StepCallback
@@ -18,8 +19,15 @@ from services.transcode import transcode
 
 logger = logging.getLogger(__name__)
 
+JobStatus = Literal["queued", "running", "completed", "failed"]
+
 # The work of a job: it receives the function that reports the progress, and returns the result.
 Work = Callable[[StepCallback], dict[str, Any]]
+
+
+def _now() -> str:
+    """Return the current time in ISO 8601, in UTC so it does not depend on the server."""
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
 class JobCancelled(Exception):
@@ -32,11 +40,12 @@ class Job:
 
     job_id: str
     action: str
-    status: str = "queued"  # queued -> running -> completed or failed
+    status: JobStatus = "queued"  # queued -> running -> completed or failed
     progress: float = 0.0  # 0 - 100
     current_step: str = "Waiting in the queue"
     result: dict[str, Any] | None = None
     error: str | None = None
+    created_at: str = field(default_factory=_now)
 
 
 class JobRunner:
@@ -72,6 +81,16 @@ class JobRunner:
         with self._lock:
             job = self._jobs.get(job_id)
             return asdict(job) if job else None
+
+    def list_jobs(self, status: JobStatus | None = None) -> list[dict[str, Any]]:
+        """Return a copy of the state of the jobs, newest first, optionally of one ``status``."""
+        with self._lock:
+            # A dict keeps the insertion order. It is safer than sorting by created_at: two
+            # jobs can have the same time, and the clock of the server can be changed.
+            return [
+                asdict(job) for job in reversed(self._jobs.values())
+                if status is None or job.status == status
+            ]
 
     def stop(self, timeout: float = 5) -> None:
         """Cancel all the jobs and wait for the worker, when the server stops.

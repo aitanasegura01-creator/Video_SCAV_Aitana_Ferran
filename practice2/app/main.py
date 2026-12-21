@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
@@ -22,7 +22,7 @@ from services.ffmpeg import FFmpegError, StepCallback
 from services.gop import get_gop
 from services.histogram import check_is_video, draw_histogram
 from services.hls import MASTER_PLAYLIST, build_hls
-from services.jobs import JobRunner, process_video
+from services.jobs import JobRunner, JobStatus, process_video
 from services.ladder import build_ladder
 from services.motion import draw_motion_vectors
 from services.resolution import change_resolution, get_resolution
@@ -306,6 +306,18 @@ def create_job(
         }
 
     return jobs.submit(job_id, action, work)
+
+
+@app.get("/jobs")
+def list_jobs(
+    status: JobStatus | None = Query(None, description="Only the jobs with this status"),
+) -> list[dict[str, Any]]:
+    """Return all the jobs, newest first, with the same fields as ``GET /jobs/{job_id}``.
+
+    ``created_at`` is in ISO 8601 (UTC). ``result`` and ``error`` are null when they do not
+    apply. The list is empty if there are no jobs, or none with the given ``status``.
+    """
+    return jobs.list_jobs(status)
 
 
 @app.get("/jobs/{job_id}")

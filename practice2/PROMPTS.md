@@ -303,3 +303,30 @@ We manually tested the web GUI through Colab's proxy by uploading bbb_5s.mp4 (1.
 - Not tested: the real Colab proxy, drag and drop with a mouse, and other browsers.
 - With a clip shorter than one segment (4 s), a manual change of HLS quality may not be applied, because
   there is no next segment to load.
+
+## Exercise 7 - List of background jobs (GET /jobs, issue #9)
+
+**Prompt**
+> Exercise 7 of Practice 2: implement GitHub issue #9 ("Add GET /jobs endpoint to list all background encoding jobs") in practice2/. Read the issue with: curl -s https://api.github.com/repos/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/issues/9 (if it fails because the repo is private, use the acceptance criteria below). Acceptance criteria: GET /jobs returns 200 with a JSON array sorted newest first ([] if empty); each item has job_id, action, status, progress, created_at (plus result or error when applicable); optional ?status= filter (invalid value -> 422); logic in services/, route in app/; pytest tests for empty state, ordering, the filter and status/progress updates; flake8 clean; do not touch seminar2, practice1 or first_seminar. Add an "Exercise 7" section to practice2/PROMPTS.md with this prompt and a "Our review and fixes" placeholder. Run all tests. Do not commit yet.
+
+**What the agent did**
+- Read issue #9 from the GitHub API: its criteria are the same as the ones in the prompt.
+- Added `created_at` (ISO 8601, UTC) to the jobs in `services/jobs.py`. `POST /jobs` and
+  `GET /jobs/{job_id}` return it too.
+- Added `JobRunner.list_jobs()`, with the order and the filter, and the route `GET /jobs` in
+  `app/main.py`, which only validates `status` and calls it.
+- The order is the one in which the jobs were created, not a sort by `created_at`: two jobs can have
+  the same time, and the clock of the server can change.
+- Each item has the same fields as `GET /jobs/{job_id}`: `result` and `error` are always there, and
+  are `null` when they do not apply.
+
+**Our review and fixes**
+_(To be filled in by the team.)_
+
+**How it was verified**
+- Tests (`tests/test_jobs_list.py`, 8): empty list, newest first, status and progress of a job while
+  it waits, runs and ends, the filter, 422 with an invalid status, and a real conversion.
+- Full suite (254 tests passed) and flake8 without problems.
+- Real calls with curl to the three actions: `evidence/ex7_jobs_list.txt`.
+- Not done: the web GUI does not show the list (the issue does not ask for it), and the jobs are still
+  lost when the server stops.
