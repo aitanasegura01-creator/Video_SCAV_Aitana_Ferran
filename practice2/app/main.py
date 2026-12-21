@@ -1,13 +1,16 @@
 """Practice 2 (Codec Wars) API: HTTP endpoints, with FFmpeg in the backend."""
 
+import mimetypes
 import shutil
 import tempfile
+import uuid
 import zipfile
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
@@ -16,6 +19,7 @@ from services.container import build_container
 from services.ffmpeg import FFmpegError
 from services.gop import get_gop
 from services.histogram import draw_histogram
+from services.hls import MASTER_PLAYLIST, build_hls
 from services.ladder import build_ladder
 from services.motion import draw_motion_vectors
 from services.resolution import change_resolution, get_resolution
@@ -38,6 +42,21 @@ MAX_CLIP_DURATION = 600
 
 # Highest video bitrate (kbit/s) that /convert accepts: the limit of SVT-AV1.
 MAX_BITRATE = 100_000
+
+APP_DIR = Path(__file__).resolve().parent
+
+# Every stream of POST /hls is a subfolder of this one (ignored by git). They are kept, because
+# the player downloads the segments after the response. Delete the folder to free the space.
+HLS_DIR = APP_DIR.parent / "hls_output"
+HLS_DIR.mkdir(exist_ok=True)  # StaticFiles needs it when the app starts
+
+# Python takes the types from the system, and in Linux .ts can be a Qt translation file.
+mimetypes.add_type("video/mp2t", ".ts")
+mimetypes.add_type("application/vnd.apple.mpegurl", ".m3u8")
+
+# It only gets the requests under /hls/, so it does not hide POST /hls.
+hls_files = StaticFiles(directory=HLS_DIR)
+app.mount("/hls", hls_files, name="hls")
 
 
 @app.get("/health")
@@ -153,6 +172,54 @@ def create_ladder(
         # delete the temp folder after sending the file
         background=BackgroundTask(shutil.rmtree, workdir, ignore_errors=True),
     )
+
+
+@app.post("/hls")
+def create_hls(
+    # Optional only for FastAPI: a missing file must give 400, not its automatic 422.
+    video: UploadFile | None = File(None, description="Video to stream (required)"),
+) -> dict[str, Any]:
+    """Encode the video with the H.264 ladder and package it as an HLS stream.
+
+    The renditions are the ones of ``/ladder``, split into .ts segments of about 4 seconds.
+    The stream stays in the server, under ``/hls/<stream_id>/``. The JSON has the URL of its
+    master playlist, the URL of the web player and the data of each rendition.
+    """
+    if video is None or not video.filename:
+        raise HTTPException(status_code=400, detail="no video file was uploaded")
+
+    stream_id = uuid.uuid4().hex
+    workdir = tempfile.mkdtemp(prefix="p2_hls_")
+    try:
+        input_path = _save_upload(video, workdir)
+        stream_dir = Path(workdir) / "stream"
+        stream_dir.mkdir()
+        renditions = build_hls(input_path, workdir, str(stream_dir))
+        # Published only when it is complete, so an error never leaves half a stream.
+        shutil.move(stream_dir, HLS_DIR / stream_id)
+    except FFmpegError as exc:
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+    finally:  # the uploaded video and the MP4 files of the ladder are not needed any more
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    # Without the host: the URLs also work behind a proxy, like the one of Google Colab.
+    base_url = f"/hls/{stream_id}"
+    master_url = f"{base_url}/{MASTER_PLAYLIST}"
+    return {
+        "stream_id": stream_id,
+        "master_url": master_url,
+        "player_url": f"/player?src={master_url}",
+        "renditions": [
+            {**rendition, "playlist_url": f"{base_url}/{rendition['playlist']}"}
+            for rendition in renditions
+        ],
+    }
+
+
+@app.get("/player", response_class=FileResponse)
+def show_player() -> FileResponse:
+    """Return the web player. The query ``src`` is the URL of the master playlist to load."""
+    return FileResponse(APP_DIR / "static" / "player.html", media_type="text/html")
 
 
 @app.post("/resolution", response_class=FileResponse)

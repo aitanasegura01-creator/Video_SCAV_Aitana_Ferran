@@ -214,3 +214,45 @@ points where the player can choose a rung, and each extra rung costs encoding ti
 
 Source: Apple, *HLS Authoring Specification for Apple Devices*, rule 1.25 (H.264 table),
 <https://developer.apple.com/documentation/http-live-streaming/hls-authoring-specification-for-apple-devices>
+
+## Exercise 5 - HLS streaming and web player (POST /hls)
+
+**Prompt**
+> /new-endpoint Implement `POST /hls` in `practice2/`: an endpoint that receives an uploaded video file, generates our H.264 ladder by reusing Exercise 4's ladder logic, and packages it into an HLS stream ready for adaptive playback.
+>
+> 1. **Reuse Exercise 4's ladder:** `ENCODING_LADDER` and its generation, without duplicating encoding logic or inventing new profiles.
+> 2. **HLS packaging:** `-c copy` into ~4-second `.ts` segments, one variant playlist per rendition, and a `master.m3u8` with `BANDWIDTH` and `RESOLUTION` for every rung. JSON with the `master_url`, the player URL and the metadata of each rendition.
+> 3. **Static hosting & `hls.js` player:** output directory mounted as static files; `/player` page with a quality selector and a live label with the rendition being played; explain how to open it from Google Colab.
+> 4. **Tests & evidence:** 1 s clips (master, variants, segments, static files, player, 400); master playlist of `bbb_20s.mp4` in `evidence/ex5_master.m3u8`; HLS output in `.gitignore`.
+> 5. **Constraints:** PEP8, comments, do not touch the other folders, do not commit.
+
+(Shortened; the full prompt is in the agent log.)
+
+**What the agent did**
+- Created `services/hls.py`: calls `build_ladder()`, packages each MP4 with `-c copy` and writes
+  `master.m3u8`.
+- `BANDWIDTH` is not the target bitrate of the ladder: it is the peak measured in the real segments,
+  as the HLS standard (RFC 8216) defines it, with the audio and the `.ts` overhead. For 1080p it is
+  5676 kbit/s, and the target is 4500. `AVERAGE-BANDWIDTH` and `CODECS` were added too.
+- Added `POST /hls`, `GET /player` and the static files under `/hls/`. A stream is moved to
+  `hls_output/` only when it is complete. It is not deleted after the response, because the player
+  needs it: an exception to the rule in `AI_CONTEXT.md`, like `/ladder`.
+- Set the MIME type of `.ts` by hand: this Linux detected it as a Qt translation file.
+- Player (`app/static/player.html`): the selector is filled with the renditions of the stream, and
+  the label changes when a segment of another rendition reaches the screen, not when it is
+  requested. hls.js has a fixed version and a hash (`integrity`).
+- Shortened the buffer of hls.js (8 s) and its speed averages. In the first version Auto needed
+  more than 45 s to come back to 1080p after a slow network.
+- Colab instructions in the README, with an alternative because `serve_kernel_port_as_window` is
+  deprecated.
+
+**Our review and fixes**
+_To be filled in by the team._
+
+**How it was verified**
+- Tests (`tests/test_hls.py`): master and variant playlists, segments checked with ffprobe, equal
+  cuts in all the renditions, `BANDWIDTH`, static files, player route and the 400 cases.
+- Full suite (220 tests passed) and flake8 without problems.
+- Real call with the 20 s clip: `evidence/ex5_hls.json`, `ex5_master.m3u8` and `ex5_hls_check.txt`.
+- The agent opened the player in headless Chrome: the 4 manual changes, and Auto going down to 360p
+  at 1.2 Mbit/s and back to 1080p (`ex5_player.png`). It was not tested through the Colab proxy.

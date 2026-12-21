@@ -1,0 +1,55 @@
+{
+    "stream_id": "ca4d6a336c0141fea21aded33ea42a8b",
+    "master_url": "/hls/ca4d6a336c0141fea21aded33ea42a8b/master.m3u8",
+    "player_url": "/player?src=/hls/ca4d6a336c0141fea21aded33ea42a8b/master.m3u8",
+    "renditions": [
+        {
+            "name": "1080p",
+            "width": 1920,
+            "height": 1080,
+            "target_bitrate_kbps": 4500,
+            "bandwidth": 5675720,
+            "average_bandwidth": 4843557,
+            "codecs": "avc1.640028,mp4a.40.2",
+            "segments": 5,
+            "playlist": "1080p.m3u8",
+            "playlist_url": "/hls/ca4d6a336c0141fea21aded33ea42a8b/1080p.m3u8"
+        },
+        {
+            "name": "720p",
+            "width": 1280,
+            "height": 720,
+            "target_bitrate_kbps": 2500,
+            "bandwidth": 3279472,
+            "average_bandwidth": 2768187,
+            "codecs": "avc1.64001F,mp4a.40.2",
+            "segments": 5,
+            "playlist": "720p.m3u8",
+            "playlist_url": "/hls/ca4d6a336c0141fea21aded33ea42a8b/720p.m3u8"
+        },
+        {
+            "name": "480p",
+            "width": 854,
+            "height": 480,
+            "target_bitrate_kbps": 1000,
+            "bandwidth": 1382552,
+            "average_bandwidth": 1198763,
+            "codecs": "avc1.64001F,mp4a.40.2",
+            "segments": 5,
+            "playlist": "480p.m3u8",
+            "playlist_url": "/hls/ca4d6a336c0141fea21aded33ea42a8b/480p.m3u8"
+        },
+        {
+            "name": "360p",
+            "width": 640,
+            "height": 360,
+            "target_bitrate_kbps": 600,
+            "bandwidth": 896384,
+            "average_bandwidth": 780952,
+            "codecs": "avc1.64001E,mp4a.40.2",
+            "segments": 5,
+            "playlist": "360p.m3u8",
+            "playlist_url": "/hls/ca4d6a336c0141fea21aded33ea42a8b/360p.m3u8"
+        }
+    ]
+}
