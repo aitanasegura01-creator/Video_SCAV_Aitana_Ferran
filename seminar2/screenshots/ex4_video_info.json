@@ -1,0 +1,14 @@
+{
+    "codec": "h264",
+    "profile": "High",
+    "level": "4.0",
+    "bitrate": 1298363,
+    "overall_bitrate": 1687929,
+    "fps": 30.0,
+    "pix_fmt": "yuv420p",
+    "resolution": {
+        "width": 1920,
+        "height": 1080
+    },
+    "duration": 5.066667
+}
