@@ -53,3 +53,41 @@ Agent log: `agent_logs/ex2_log.txt` (same session as ex1 run B).
 - Manual test with 10 s of the original BBB (2 audio tracks) and `width=640` (`screenshots/ex2_ffprobe.txt`):
   - The INPUT has 2 audio tracks (mp3 and ac3) and the OUTPUT also has 2, with the same codecs and channels. None was lost.
   - With width=640 the output is 640x360, because 1920/640 = 3 and 1080/3 = 360. The 16:9 aspect ratio is kept and the height is even.
+
+---
+
+## Exercise 3 - Chroma subsampling (`POST /chroma`, `POST /chroma/compare`)
+
+**Prompt**
+> Exercise 3 of the seminar: Create an endpoint to change the chroma subsampling format of a video (supporting 4:4:4, 4:2:2, and 4:2:0) and compare the resulting file sizes.
+> Use FFmpeg (specifically mapping to pixel formats yuv444p, yuv422p, and yuv420p) and follow the same structure as the resolution endpoint (put the route/endpoint logic in app/ and the FFmpeg processing logic in services/).
+> I also want the endpoint (or a dedicated comparison mode/response) to generate all three versions for a given input video and return a JSON comparing their output file sizes in bytes/MB and the percentage difference relative to the original.
+> Add tests with pytest covering the three valid subsampling formats, verifying the size comparison output, and returning an HTTP 400 or 422 error if an invalid/non-existent subsampling value or missing video file is passed.
+> Don't touch practice1 or first_seminar.
+
+**What the agent did**
+- `services/chroma.py`: conversion with libx264 + `-pix_fmt`, all audio tracks copied, and the size comparison.
+- `app/main.py`: `POST /chroma` returns one converted MP4; `POST /chroma/compare` returns the JSON.
+- `tests/test_chroma.py`: 15 tests (three formats, sizes and percentages, 422 and 400 errors).
+
+**What we had to fix by hand**
+- _No code changes were needed: the endpoints and all 37 tests worked on the first try. After the first run I had to ask the agent to save the size comparison as evidence in screenshots/ex3_size_comparison.txt and to use the 5 s BBB clip, because the 20 s clip was too slow on Colab. I checked that the tests pass and that both runs gave the same sizes._
+
+**How it was verified**
+- `pytest seminar2/tests -v` -> 37 passed.
+- Manual test by the agent of `/chroma/compare` with the first 5 s of `bbb_20s.mp4` (1080p, 4:2:0, 1,069,022 bytes)
+  (`screenshots/ex3_size_comparison.txt`):
+
+| Format | Size (bytes) | Difference vs original |
+|---|---|---|
+| 4:4:4 | 1,054,093 | -1.40 % |
+| 4:2:2 | 1,115,980 | +4.39 % |
+| 4:2:0 | 1,046,586 | -2.10 % |
+
+**How to read the results**
+- Uncompressed, 4:4:4 has twice the samples of 4:2:0 and 4:2:2 has 1.33 times. After H.264 the differences are
+  small, because BBB is already 4:2:0: converting it up only interpolates chroma and adds no real detail.
+- 4:4:4 is smaller than 4:2:2 because x264 compresses its chroma more by default
+  (`chroma_qp_offset` is 4 for 4:4:4 and -2 for the other two, read from the x264 info inside the files).
+- The original was encoded with other settings, so part of each difference comes from re-encoding, not from the
+  subsampling. The 4:2:0 row shows that effect alone.

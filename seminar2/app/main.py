@@ -3,11 +3,13 @@
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Any, Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
+from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
 from services.ffmpeg import FFmpegError
 from services.resolution import change_resolution, get_resolution
 
@@ -79,3 +81,49 @@ def resize_video(
         filename=f"{stem}_{out_w}x{out_h}.mp4",
         background=cleanup,  # delete the temp folder after sending the file
     )
+
+
+@app.post("/chroma", response_class=FileResponse)
+def convert_chroma(
+    video: UploadFile = File(..., description="Video to convert"),
+    subsampling: Literal["4:4:4", "4:2:2", "4:2:0"] = Form(
+        ..., description="Output chroma subsampling format"
+    ),
+) -> FileResponse:
+    """Return the uploaded video with another chroma subsampling (MP4, H.264)."""
+    workdir = tempfile.mkdtemp(prefix="s2_chroma_")
+    cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
+    try:
+        input_path = _save_upload(video, workdir)
+        output_path = str(Path(workdir) / "output.mp4")
+        change_chroma(input_path, output_path, subsampling)
+    except FFmpegError as exc:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+
+    stem = Path(video.filename or "video").stem
+    return FileResponse(
+        output_path,
+        media_type="video/mp4",
+        filename=f"{stem}_{PIXEL_FORMATS[subsampling]}.mp4",
+        background=cleanup,  # delete the temp folder after sending the file
+    )
+
+
+@app.post("/chroma/compare")
+def compare_chroma(
+    video: UploadFile = File(..., description="Video to convert to the three formats"),
+) -> dict[str, Any]:
+    """Generate the 4:4:4, 4:2:2 and 4:2:0 versions and return their sizes as JSON.
+
+    Sizes are given in bytes and MB (10^6 bytes), with the percentage
+    difference relative to the uploaded file.
+    """
+    workdir = tempfile.mkdtemp(prefix="s2_chroma_")
+    try:
+        input_path = _save_upload(video, workdir)
+        return compare_chroma_sizes(input_path, workdir)
+    except FFmpegError as exc:
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+    finally:  # only JSON is returned, so the files can be deleted right away
+        shutil.rmtree(workdir, ignore_errors=True)

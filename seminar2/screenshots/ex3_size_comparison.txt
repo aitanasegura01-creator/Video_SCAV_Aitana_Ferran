@@ -1,0 +1,9 @@
+POST /chroma/compare on 5 s of BBB (1080p)
+
+--- INPUT ---
+original|pix_fmt=yuv420p|size_bytes=1069022|size_mb=1.069
+
+--- OUTPUT ---
+version|subsampling=4:4:4|pix_fmt=yuv444p|size_bytes=1054093|size_mb=1.054|difference_percent=-1.4
+version|subsampling=4:2:2|pix_fmt=yuv422p|size_bytes=1115980|size_mb=1.116|difference_percent=4.39
+version|subsampling=4:2:0|pix_fmt=yuv420p|size_bytes=1046586|size_mb=1.047|difference_percent=-2.1
