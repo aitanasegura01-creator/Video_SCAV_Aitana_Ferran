@@ -12,6 +12,7 @@ from starlette.background import BackgroundTask
 from services.chroma import PIXEL_FORMATS, change_chroma, compare_chroma_sizes
 from services.container import build_container
 from services.ffmpeg import FFmpegError
+from services.gop import get_gop
 from services.histogram import draw_histogram
 from services.motion import draw_motion_vectors
 from services.resolution import change_resolution, get_resolution
@@ -255,3 +256,21 @@ def show_histogram(
         filename=f"{stem}_histogram.mp4",
         background=cleanup,  # delete the temp folder after sending the file
     )
+
+
+@app.post("/gop")
+def explore_gop(
+    video: UploadFile = File(..., description="Video to analyse"),
+) -> dict[str, Any]:
+    """Return the type (I, P, B) and size in bytes of every frame, with statistics.
+
+    Frames are in display order. The statistics are the number of frames and the
+    average size of each type, and the total size of the video frames.
+    """
+    workdir = tempfile.mkdtemp(prefix="s2_gop_")
+    try:
+        return get_gop(_save_upload(video, workdir))
+    except FFmpegError as exc:
+        raise HTTPException(status_code=400, detail=f"FFmpeg error: {exc.stderr}") from exc
+    finally:  # only JSON is returned, so the file can be deleted right away
+        shutil.rmtree(workdir, ignore_errors=True)

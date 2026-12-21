@@ -1,0 +1,434 @@
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   /content/Video_SCAV_Aitana_Ferran
+
+▎ Talk with Claude out loud · /voice call
+
+❯ /clear                                                                        
+
+❯ Exercise 9 of the seminar (GOP explorer): Create an endpoint that receives a  
+  video file and returns a JSON containing the frame type sequence (I, P, B)    
+  and the size in bytes of every frame, along with summary statistics (counts   
+  of I/P/B frames, average size per frame type, and total size).                
+  Use ffprobe with -show_frames (specifically extracting pict_type and pkt_size 
+  in JSON format) and follow our existing project structure (put the endpoint   
+  route in app/ and the ffprobe/encoding logic in services/).                   
+                                                                                
+  Run an experiment comparing different GOP configurations on our 5s Big Buck   
+  Bunny clip:                                                                   
+  1. Encode the 5s clip with different combinations of -g (e.g., 12, 60,        
+  and 250) and -bf (e.g., 0 and 2) using FFmpeg.                                
+  2. Pass each encoded version through the new endpoint and compile a summary   
+  comparing the count of I/P/B frames, the average byte size of each frame      
+  type, and the total size for each configuration.                              
+  3. Save this comparison JSON as evidence in                                   
+  seminar2/screenshots/ex9_gop_comparison.json (and optionally generate a PNG   
+  chart comparing frame sizes across configurations in                          
+  seminar2/screenshots/ex9_gop_chart.png).                                      
+                                                                                
+  Add pytest tests verifying:                                                   
+  - A valid video response (confirming the frame sequence contains I frames and 
+  all frame sizes are greater than 0).                                          
+  - Error handling (returning HTTP 400 or 422 for missing, invalid, or          
+  non-video files).                                                             
+                                                                                
+  Important constraint: Do NOT write the analytical explanation paragraph       
+  interpreting the GOP results—per course rules, I will write that explanation  
+  manually without AI. Leave a placeholder or omit it.                          
+  Update PROMPTS.md with this prompt. Do not touch practice1 or first_seminar.  
+
+  Ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+● Skill(dataviz)
+  ⎿  Loaded skill
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran/seminar2; mkdir -p scripts
+      cat > services/gop.py <<'E'…)
+  ⎿  httpx>=0.27
+     pytest>=8.0
+     matplotlib>=3.8
+     … +113 lines (ctrl+o to expand)
+  ⎿  Created seminar2/services/gop.py +58
+       1 +"""Exercise: read the GOP structure (I/P/B frames and their siz
+         +es) with ffprobe."""                                           
+       2 +                                                               
+       3 +import json                                                    
+       4 +from typing import Any                                         
+       5 +                                                               
+       6 +from services.ffmpeg import FFmpegError, run_ffmpeg, run_ffprob
+         +e                                                              
+       7 +from services.histogram import check_is_video                  
+       8 +                                                               
+       9 +                                                               
+      10 +def get_gop(path: str) -> dict[str, Any]:                      
+      11 +    """Return the type and size (bytes) of every video frame, w
+         +ith statistics.                                                
+      12 +                                                               
+      13 +    Frames are in display order, not in the order they are stor
+         +ed in the file.                                                
+      14 +    ``total_size_bytes`` is the sum of the video frames: no aud
+         +io, no container.                                              
+      15 +    """                                                        
+      16 +    check_is_video(path)                                       
+      17 +    result = run_ffprobe([                                     
+      18 +        "-select_streams", "V:0",  # V (not v) ignores audio co
+         +ver images                                                     
+      19 +        "-show_frames", "-show_entries", "frame=pict_type,pkt_s
+         +ize",                                                          
+      20 +        "-of", "json", path,                                   
+      21 +    ])                                                         
+      22 +    frames = [                                                 
+      23 +        {"type": frame["pict_type"], "size_bytes": int(frame["p
+         +kt_size"])}                                                    
+      24 +        for frame in json.loads(result.stdout).get("frames", []
+         +)                                                              
+      25 +        if "pict_type" in frame and "pkt_size" in frame        
+      26 +    ]                                                          
+      27 +    if not frames:                                             
+      28 +        raise FFmpegError("no video frame could be read")      
+      29 +                                                               
+      30 +    # I, P and B are always present; other codecs may add rare 
+         +types (e.g. S)                                                 
+      31 +    sizes: dict[str, list[int]] = {"I": [], "P": [], "B": []}  
+      32 +    for frame in frames:                                       
+      33 +        sizes.setdefault(frame["type"], []).append(frame["size_
+         +bytes"])                                                       
+      34 +    return {                                                   
+      35 +        "frame_count": len(frames),                            
+      36 +        "counts": {kind: len(values) for kind, values in sizes.
+         +items()},                                                      
+      37 +        "average_size_bytes": {  # null if there are no frames 
+         +of that type                                                   
+      38 +            kind: round(sum(values) / len(values), 1) if values
+         + else None                                                     
+      39 +            for kind, values in sizes.items()                  
+      40 +        },                                                     
+     … +18 lines (ctrl+o to expand)
+  ⎿  Updated seminar2/app/main.py +19
+      12  from services.chroma import PIXEL_FORMATS, change_chroma, compa
+          re_chroma_sizes
+      13  from services.container import build_container
+      14  from services.ffmpeg import FFmpegError
+      15 +from services.gop import get_gop                               
+      16  from services.histogram import draw_histogram
+      17  from services.motion import draw_motion_vectors
+      18  from services.resolution import change_resolution, get_resoluti
+          on
+     ...
+      256          filename=f"{stem}_histogram.mp4",
+      257          background=cleanup,  # delete the temp folder after se
+           nding the file
+      258      )
+      259 +                                                              
+      260 +                                                              
+      261 +@app.post("/gop")                                             
+      262 +def explore_gop(                                              
+      263 +    video: UploadFile = File(..., description="Video to analys
+          +e"),                                                          
+      264 +) -> dict[str, Any]:                                          
+      265 +    """Return the type (I, P, B) and size in bytes of every fr
+          +ame, with statistics.                                         
+      266 +                                                              
+      267 +    Frames are in display order. The statistics are the number
+          + of frames and the                                            
+      268 +    average size of each type, and the total size of the video
+          + frames.                                                      
+      269 +    """                                                       
+      270 +    workdir = tempfile.mkdtemp(prefix="s2_gop_")              
+      271 +    try:                                                      
+      272 +        return get_gop(_save_upload(video, workdir))          
+      273 +    except FFmpegError as exc:                                
+      274 +        raise HTTPException(status_code=400, detail=f"FFmpeg e
+          +rror: {exc.stderr}") from exc                                 
+      275 +    finally:  # only JSON is returned, so the file can be dele
+          +ted right away                                                
+      276 +        shutil.rmtree(workdir, ignore_errors=True)            
+  ⎿  Created seminar2/tests/test_gop.py +117
+        1 +"""Tests for the POST /gop endpoint (frame types and sizes).""
+          +"                                                             
+        2 +                                                              
+        3 +from pathlib import Path                                      
+        4 +import sys                                                    
+        5 +                                                              
+        6 +import pytest                                                 
+        7 +from fastapi.testclient import TestClient                     
+        8 +                                                              
+        9 +# Add seminar2/ to the path so tests work from the repo root o
+          +r from seminar2/                                              
+       10 +SEMINAR2_ROOT = Path(__file__).resolve().parents[1]           
+       11 +if str(SEMINAR2_ROOT) not in sys.path:                        
+       12 +    sys.path.insert(0, str(SEMINAR2_ROOT))                    
+       13 +                                                              
+       14 +from app.main import app                                      
+       15 +from services.ffmpeg import probe_json, run_ffmpeg            
+       16 +from services.gop import encode_gop                           
+       17 +                                                              
+       18 +client = TestClient(app)                                      
+       19 +                                                              
+       20 +VIDEO_INPUT = ["-f", "lavfi", "-i", "testsrc=size=320x240:rate
+          +=25:duration=2"]                                              
+       21 +AUDIO_INPUT = ["-f", "lavfi", "-i", "sine=frequency=440:durati
+          +on=2"]                                                        
+       22 +                                                              
+       23 +                                                              
+       24 +@pytest.fixture(scope="module")                               
+       25 +def source(tmp_path_factory: pytest.TempPathFactory) -> Path: 
+       26 +    """Create a synthetic video of 50 frames with audio."""   
+       27 +    path = tmp_path_factory.mktemp("gop") / "source.mp4"      
+       28 +    run_ffmpeg([                                              
+       29 +        *VIDEO_INPUT, *AUDIO_INPUT,                           
+       30 +        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac
+          +", str(path),                                                 
+       31 +    ])                                                        
+       32 +    return path                                               
+       33 +                                                              
+       34 +                                                              
+       35 +def _post(path: Path):                                        
+       36 +    """Send a file to /gop."""                                
+       37 +    with open(path, "rb") as fh:                              
+       38 +        return client.post("/gop", files={"video": (path.name,
+          + fh, "video/mp4")})                                           
+       39 +                                                              
+       40 +                                                              
+     … +77 lines (ctrl+o to expand)
+  ⎿  Created seminar2/scripts/ex9_gop_experiment.py +112
+        1 +"""Exercise 9 experiment: compare GOP configurations through t
+          +he /gop endpoint.                                             
+        2 +                                                              
+        3 +Encodes the clip with each combination of -g and -bf, sends ev
+          +ery version to                                                
+        4 +POST /gop and writes the comparison (JSON + chart) to screensh
+          +ots/.                                                         
+        5 +                                                              
+        6 +Usage (from the repo root): python seminar2/scripts/ex9_gop_ex
+          +periment.py clip.mp4                                          
+        7 +"""                                                           
+        8 +                                                              
+        9 +import json                                                   
+       10 +from pathlib import Path                                      
+       11 +import sys                                                    
+       12 +import tempfile                                               
+       13 +from typing import Any                                        
+       14 +                                                              
+       15 +from fastapi.testclient import TestClient                     
+       16 +import matplotlib                                             
+       17 +                                                              
+       18 +matplotlib.use("Agg")  # draw to a file, no window            
+       19 +import matplotlib.pyplot as plt                               
+       20 +from matplotlib.patches import Patch                          
+       21 +                                                              
+       22 +SEMINAR2_ROOT = Path(__file__).resolve().parents[1]           
+       23 +sys.path.insert(0, str(SEMINAR2_ROOT))                        
+       24 +                                                              
+       25 +from app.main import app                                      
+       26 +from services.gop import encode_gop                           
+       27 +                                                              
+       28 +GOP_SIZES = (12, 60, 250)                                     
+       29 +B_FRAMES = (0, 2)                                             
+       30 +OUTPUT_DIR = SEMINAR2_ROOT / "screenshots"                    
+       31 +COLORS = {"I": "#257de0", "P": "#f47230", "B": "#00b894"}     
+       32 +TEXT, MUTED, GRID = "#191919", "#666666", "#e6e6e6"           
+       33 +                                                              
+       34 +                                                              
+       35 +def analyse(clip: str) -> list[dict[str, Any]]:               
+       36 +    """Encode the clip with every configuration and return the
+          + /gop responses."""                                           
+       37 +    client = TestClient(app)                                  
+       38 +    results = []                                              
+       39 +    with tempfile.TemporaryDirectory(prefix="s2_ex9_") as work
+          +dir:                                                          
+       40 +        for gop_size in GOP_SIZES:                            
+     … +72 lines (ctrl+o to expand)
+  ⎿  Updated seminar2/requirements.txt +1
+      3  python-multipart>=0.0.9
+      4  httpx>=0.27
+      5  pytest>=8.0
+      6 +matplotlib>=3.8                                                 
+  ⎿  … +2 files changed
+     seminar2/screenshots/ex9_gop_comparison.json
+     seminar2/screenshots/ex9_gop_chart.png
+  ⎿  (timeout 10m)
+
+● The experiment worked and the new tests pass. Next I'll check the chart, call
+  the endpoint over real HTTP, and run the full suite in two parallel halves,
+  since this machine has 2 cores.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The endpoint matches a separate ffprobe packet count (600 frames, 5,335,655
+  bytes). Now the docs.
+
+● Bash(cd /content/Video_SCAV_Aitana_Ferran;
+      S=/tmp/claude-0/s/807047354877/scratchpad
+      tail -n 2 $S/a.log; tail -n 2 $S/b.log…)
+  ⎿  .............................................
+        [100%]
+     45 passed in 30.28s
+     … +19 lines (ctrl+o to expand)
+  ⎿  Updated seminar2/README.md +9
+      17  | POST | `/tracks` | Returns JSON with the number of tracks of
+          an MP4 (`track_count`) and the `index`, `codec_type` and `codec
+          _name` of each one. Files that are not MP4/MOV → 400. |
+      18  | POST | `/motion-vectors` | Returns the video (MP4, H.264, aud
+          io copied) with a 16x16 macroblock grid and its motion vectors
+          drawn as arrows. The grid is fixed: it does not show the real p
+          artitions. Only H.264, MPEG-4 and MPEG-2 videos; other codecs →
+           400. |
+      19  | POST | `/histogram` | Returns the video (MP4, H.264, audio co
+          pied) with its real-time YUV histogram on the right: three sepa
+          rate plots, from top to bottom Y, U and V. The output is wider
+          than the input by half of its height (1920x1080 → 2460x1080). I
+          mages, text and audio-only files → 400. |
+      20 +| POST | `/gop` | Returns JSON with the type (`I`, `P`, `B`) an
+         +d size in bytes of every video frame, in display order, plus th
+         +e number of frames and average size of each type (`null` if the
+         +re are none) and the total size of the video frames (no audio o
+         +r container). Images, text and audio-only files → 400. |       
+      21 
+      22  ```bash
+      23  curl http://localhost:8000/health
+     ...
+      49  # YUV histogram next to the video
+      50  curl -X POST http://localhost:8000/histogram \
+      51    -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4" -o b
+          bb_histogram.mp4
+      52 +# type and size of every frame (GOP)                           
+      53 +curl -X POST http://localhost:8000/gop \                       
+      54 +  -F "video=@/content/drive/MyDrive/S2_videos/bbb_20s.mp4"     
+      55  ```
+      56 +                                                               
+      57 +## GOP experiment (exercise 9)                                 
+      58 +                                                               
+      59 +`python seminar2/scripts/ex9_gop_experiment.py clip.mp4` (from 
+         +the repo root) encodes a clip with `-g` 12/60/250 and          
+      60 +`-bf` 0/2, sends each version to `/gop` and writes `screenshots
+         +/ex9_gop_comparison.json` and `screenshots/ex9_gop_chart.png`. 
+  ⎿  Updated seminar2/PROMPTS.md +57
+      321    to 10) because there was no 5 s clip in Drive: HTTP 200, 2.2
+            MB, 2460x1080, 150 frames, AC3 audio kept, and it
+      322    decodes without errors.
+      323  - Frame at 2.5 s of that output: `screenshots/ex8_histogram.pn
+           g`, with the three plots separated and labelled.
+      324 +                                                              
+      325 +---                                                           
+      326 +                                                              
+      327 +## Exercise 9 - GOP explorer (`POST /gop`)                    
+      328 +                                                              
+      329 +**Prompt**                                                    
+      330 +> Exercise 9 of the seminar (GOP explorer): Create an endpoint
+          + that receives a video file and returns a JSON containing the 
+          +frame type sequence (`I`, `P`, `B`) and the size in bytes of e
+          +very frame, along with summary statistics (counts of I/P/B fra
+          +mes, average size per frame type, and total size).            
+      331 +> Use `ffprobe` with `-show_frames` (specifically extracting `
+          +pict_type` and `pkt_size` in JSON format) and follow our exist
+          +ing project structure (put the endpoint route in `app/` and th
+          +e ffprobe/encoding logic in `services/`).                     
+      332 +>                                                             
+      333 +> Run an experiment comparing different GOP configurations on 
+          +our 5s Big Buck Bunny clip:                                   
+      334 +> 1. Encode the 5s clip with different combinations of `-g` (e
+          +.g., 12, 60, and 250) and `-bf` (e.g., 0 and 2) using FFmpeg. 
+      335 +> 2. Pass each encoded version through the new endpoint and co
+          +mpile a summary comparing the count of I/P/B frames, the avera
+          +ge byte size of each frame type, and the total size for each c
+          +onfiguration.                                                 
+      336 +> 3. Save this comparison JSON as evidence in `seminar2/screen
+          +shots/ex9_gop_comparison.json` (and optionally generate a PNG 
+          +chart comparing frame sizes across configurations in `seminar2
+          +/screenshots/ex9_gop_chart.png`).                             
+      337 +>                                                             
+      338 +> Add `pytest` tests verifying:                               
+      339 +> - A valid video response (confirming the frame sequence cont
+          +ains `I` frames and all frame sizes are greater than 0).      
+      340 +> - Error handling (returning HTTP 400 or 422 for missing, inv
+          +alid, or non-video files).                                    
+      341 +>                                                             
+      342 +> Important constraint: Do NOT write the analytical explanatio
+          +n paragraph interpreting the GOP results—per course rules, I w
+          +ill write that explanation manually without AI. Leave a placeh
+          +older or omit it.                                             
+      343 +> Update `PROMPTS.md` with this prompt. Do not touch `practice
+          +1` or `first_seminar`.                                        
+      344 +                                                              
+      345 +**FFmpeg commands**                                           
+      346 +```bash                                                       
+      347 +# endpoint                                                    
+      348 +ffprobe -v error -hide_banner -select_streams V:0 -show_frames
+          + -show_entries frame=pict_type,pkt_size -of json input.mp4    
+      349 +# experiment: G = 12, 60, 250 and BF = 0, 2                   
+      350 +ffmpeg -y -hide_banner -i clip.mp4 -map 0:V:0 -c:v libx264 -pr
+          +eset medium -crf 23 -pix_fmt yuv420p -g G -bf BF output.mp4   
+      351 +```                                                           
+      352 +                                                              
+      353 +**What the agent did**                                        
+      354 +- `services/gop.py`: `get_gop` reads the frames and computes t
+          +he statistics; `encode_gop` encodes one configuration.        
+      355 +  Files that are not videos are rejected with `check_is_video`
+          +, from exercise 8.                                            
+      356 +- `app/main.py`: `POST /gop` returns the JSON.                
+      357 +- `scripts/ex9_gop_experiment.py`: runs the 6 configurations a
+          +nd writes the JSON and the chart (`matplotlib` added to       
+      358 +  `requirements.txt`).                                        
+      359 +- `tests/test_gop.py`: 10 tests (sequence, sizes and statistic
+          +s, `-g` and `-bf` respected, and errors: missing, empty,      
+      360 +  text, image and audio-only files).                          
+     … +20 lines (ctrl+o to expand)
+
+● Exercise 9 is done: POST /gop works, the GOP comparison is saved, and all 105
+  tests pass (10 new, 95 existing). I haven't committed anything, and practice1
+  and first_seminar are untouched.
+
+  Endpoint: it returns the frame sequence, the type and size of every frame, the
+  count and average size per type, and the total size. On bbb_20s.mp4 it gave
+  600 frames and 5,335,655 bytes, the same as a separate ffprobe packet count. A
+  missing file returns 422; empty, text, image and audio-only files return 400.
+
+  Experiment: 5 s clip at 1080p, 150 frames
+
+  ┌─────┬─────┬───────────┬───────────┬───────────┬───────────┬────────────┐
+  │ -g  │ -bf │ I / P / B │  Avg I    │  Avg P    │  Avg B    │   Total    │
+  │     │     │   frames  │  (bytes)  │  (bytes)  │  (bytes)  │  (bytes)   │
+  ├─────┼─────┼───────────┼───────────┼───────────┼───────────┼────────────┤
+  │ 12  │ 0   │ 14 / 136  │ 152,475   │ 5,766     │ –         │ 2,918,886  │
+  │     │     │ / 0       │           │           │           │            │
+  ├─────┼─────┼───────────┼───────────┼───────────┼───────────┼────────────┤
+  │ 12  │ 2   │ 14 / 50 / │ 156,345   │ 8,651     │ 2,748     │ 2,857,676  │
+  │     │     │  86       │           │           │           │            │
+  ├─────┼─────┼───────────┼───────────┼───────────┼───────────┼────────────┤
+  │ 60  │ 0   │ 4 / 146 / │ 158,733   │ 6,110     │ –         │ 1,527,006  │
+  │     │     │  0        │           │           │           │            │
+  ├─────┼─────┼───────────┼───────────┼───────────┼───────────┼────────────┤
+  │ 60  │ 2   │ 4 / 51 /  │ 163,480   │ 10,237    │ 2,754     │ 1,437,670  │
+  │     │     │ 95        │           │           │           │            │
+  ├─────┼─────┼───────────┼───────────┼───────────┼───────────┼────────────┤
+  │ 250 │ 0   │ 3 / 147 / │ 170,092   │ 6,090     │ –         │ 1,405,490  │
+  │     │     │  0        │           │           │           │            │
+  ├─────┼─────┼───────────┼───────────┼───────────┼───────────┼────────────┤
+  │ 250 │ 2   │ 3 / 51 /  │ 174,281   │ 10,290    │ 2,763     │ 1,312,850  │
+  │     │     │ 96        │           │           │           │            │
+  └─────┴─────┴───────────┴───────────┴───────────┴───────────┴────────────┘
+
+  Before you write the explanation:
+  - Extra I-frames: -g and -bf are maximums. I left x264's scene-cut detection
+    on, so some I-frames don't fall on the -g interval.
+  - Constant quality: every version uses CRF 23, not a fixed bitrate, so the
+    total sizes are free to vary.
+  - Total size: it counts only the video frames, not audio or the MP4 container.
+  - The clip: there is no 5 s clip in Drive, so I cut seconds 5 to 10 of
+    bbb_20s.mp4 without quality loss.
+
+  I added one thing you didn't ask for: seminar2/scripts/ex9_gop_experiment.py,
+  which reruns the whole experiment. It draws the chart with matplotlib, so I
+  added that to requirements.txt.
+
+  Left for you: in PROMPTS.md, the results explanation and "What we had to fix
+  by hand" are marked TODO. You also need to export this conversation to
+  agent_logs/ex9_log.txt.
+
+  The comparison is in seminar2/screenshots/ex9_gop_comparison.json, and the
+  chart is ex9_gop_chart.png in the same folder.
+
+✻ Brewed for 4m 11s · done 6:11 PM
