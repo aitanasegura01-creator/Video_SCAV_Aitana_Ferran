@@ -404,9 +404,25 @@ ffmpeg -y -hide_banner -ss 10.000000 -i input.mp4 -map 0:V:0 -frames:v 1 -c:v mj
 - The default (1.0 s) also returns 422 if the video is shorter than 1 second.
 
 **What we had to fix by hand**
-- _To be completed by the team._
+- Nothing for Claude Code. Gemini needed one follow-up prompt to fix a CompletedProcess bug (see table below).
 
 **How it was verified**
 - All of `seminar2/tests` -> 125 passed (20 new + 105 existing, run by the agent in two parts).
 - Run by the agent through the HTTP API (uvicorn + curl): `bbb_20s.mp4` at 10 s -> HTTP 200 and a 1920x1080 JPEG. Also
   MP4, MKV and WebM synthetic videos at 23.98, 29.97 and 60 fps, at 0 s, 1 s and exactly their duration -> all HTTP 200.
+
+### Prompt battle: Claude Code vs Gemini (Hidrogen)
+
+Same prompt for both. Claude Code ran in the repo (branch `ex10-claude`, merged). Gemini got `AI_CONTEXT.md` + `app/main.py` pasted by hand (branch `ex10-other`, kept as evidence).
+
+| | Claude Code | Gemini (Hidrogen) |
+|---|---|---|
+| Context | Full repository | AI_CONTEXT.md + main.py pasted manually |
+| Works on first try? | Yes | No: 3 of 6 tests failed |
+| Lines of code (service + route) | 45 + 34 = 79 | 50 + 26 = 76 |
+| Test lines | 132 (20 tests) | 74 (6 tests) |
+| Tests passing | 125/125 | 111/111 after the fix |
+| Time until working | ~3 min | ~1 min + ~4 min fixing |
+| Bug | none | assumed run_ffprobe returned text, not a CompletedProcess |
+
+**Verdict:** Overall, Claude Code wins this prompt battle: it produced working code on the first attempt with zero bugs, finished faster (~3 minutes vs ~5 minutes total), and generated 20 thorough tests compared to Gemini's 6. While both models wrote a similar amount of production code (79 vs 76 lines), Gemini's main failure (assuming `run_ffprobe` returned raw text instead of a `CompletedProcess` object) highlights the decisive advantage of full repository access over pasting partial context manually. With 20 tests covering far more edge cases, Claude Code delivered a much safer implementation, making a repository-aware CLI agent the clear choice for this type of multi-file backend development.
