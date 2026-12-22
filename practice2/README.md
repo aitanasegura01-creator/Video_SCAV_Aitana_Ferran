@@ -2,6 +2,11 @@
 
 Multi-codec video converter and streaming backend (FastAPI + FFmpeg).
 
+## Videos
+
+- [Final video (Exercise 10)](https://drive.google.com/file/d/1WrM7OQZa4trCRFyNk_IwxmYUJCkQHCfp/view?usp=sharing) – 3-minute tour of the API, which also shows the web GUI working (Exercise 6).
+- [HLS quality switching (Exercise 5)](https://drive.google.com/file/d/1WCh2v1wCYwop4QJw9OL7SJmDB8-4Xqln/view?usp=sharing) – the player going from 1080p to 360p and back.
+
 ## Run
 
 From `practice2/`:

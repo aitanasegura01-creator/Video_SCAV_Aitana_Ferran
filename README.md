@@ -17,6 +17,7 @@ Each deliverable is in its own folder, with its own README explaining what was d
 | [first_seminar](first_seminar/) | From RGB to JPEG: color spaces, chroma subsampling, DCT, RLE and DWT | ✅ Done |
 | [seminar2](seminar2/) | MPEG-4 lab: FastAPI + FFmpeg endpoints (chroma, video info, BBB container, tracks, motion vectors, histogram, GOP, thumbnail) built with AI agents | ✅ Done |
 | [practice1](practice1/) | JPEG as a service: FastAPI, Docker, FFmpeg and docker-compose | ✅ Done |
+| [practice2](practice2/) | Codec Wars: multi-codec converter, encoding ladder, HLS streaming and web GUI, built and evaluated with AI agents | ✅ Done |
 
 ## Repository structure
 
@@ -27,7 +28,8 @@ Video_SCAV_Aitana_Ferran/
 ├── .gitignore
 ├── first_seminar/       # Each deliverable has its own folder and README
 ├── seminar2/
-└── practice1/           # Practice 1 (see its README to run it)
+├── practice1/           # Practice 1 (see its README to run it)
+└── practice2/           # Practice 2 (see its README to run it)
 ```
 
 ## General setup
