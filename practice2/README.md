@@ -7,6 +7,12 @@ Multi-codec video converter and streaming backend (FastAPI + FFmpeg).
 - [Final video (Exercise 10)](https://drive.google.com/file/d/1WrM7OQZa4trCRFyNk_IwxmYUJCkQHCfp/view?usp=sharing) – 3-minute tour of the API, which also shows the web GUI working (Exercise 6).
 - [HLS quality switching (Exercise 5)](https://drive.google.com/file/d/1WCh2v1wCYwop4QJw9OL7SJmDB8-4Xqln/view?usp=sharing) – the player going from 1080p to 360p and back.
 
+## Other deliverables
+
+- [Reflection (Exercise 10)](REFLECTION.md)
+- [Pull request #10 (Exercise 7)](https://github.com/aitanasegura01-creator/Video_SCAV_Aitana_Ferran/pull/10) – with the AI review and our merge decision.
+- [Evaluation of the agent (Exercise 9)](AI_EVALUATION.md)
+
 ## Run
 
 From `practice2/`:
